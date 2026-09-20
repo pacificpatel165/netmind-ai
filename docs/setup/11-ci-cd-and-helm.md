@@ -6,6 +6,12 @@ real k3s cluster, deployed by a real CI pipeline instead of a hand-run
 WSL2 distro before this works: **Helm** itself, and a **GitHub Actions
 self-hosted runner**.
 
+See `docs/architecture/ci-helm-flow.html` for a diagram of the full
+seven-hop flow this produces — including the two round trips that
+aren't obvious from the workflow file alone: the cluster pulling its
+own image from `ghcr.io` independently of the runner, and Prometheus
+scraping the deployed pod across a completely separate Docker network.
+
 ## Why a self-hosted runner, not GitHub's own hosted runners
 
 GitHub's hosted runners live in GitHub's cloud and have no network
@@ -81,6 +87,83 @@ helm version         # installed above
 If any of these fail for the runner's own user/environment even
 though they work in your normal shell, that's the actual bug to chase
 before the first real CI run — not a workflow syntax problem.
+
+**This check passed clean on the first real attempt here, but still
+missed a real gap (see fix 3 below) — running these commands by
+typing them yourself is not the same environment as the runner's own
+`systemd` service.** Both run as the same OS user, but `systemd`
+never sources `~/.bashrc`/`~/.profile`, so anything set only there
+(like `KUBECONFIG`) is invisible to the service even though it works
+perfectly when you type the same command yourself.
+
+## 4. Four real bugs hit on the first live run (all fixed; kept here
+so they don't get silently rediscovered)
+
+Every one of these surfaced only once the pipeline actually ran —
+none were visible from reading the workflow file. Full blow-by-blow
+in `PROGRESS_LOG.md` entry 70; summarized here as the durable
+reference.
+
+**Bug 1 — `actions/setup-python@v7` doesn't support this runner at
+all.** Failed with `The version '3.12' ... was not found for Debian
+12`, regardless of version pinned. Root cause, confirmed live against
+the action's own project and a corroborating GitHub Discussion: it
+only ships prebuilt Python binaries for GitHub's own hosted-runner
+OSes (Ubuntu/Windows/macOS) — self-hosted runners on any other distro
+are expected to bring their own Python. **Fix:** the workflow doesn't
+call `setup-python` at all — it uses the runner's own system
+`python3` (3.11.2, already present) via a venv:
+```yaml
+- name: Set up venv and install dependencies
+  working-directory: intelligence/anomaly-detection
+  run: |
+    python3 -m venv .venv
+    .venv/bin/pip install --upgrade pip
+    .venv/bin/pip install -r requirements.txt
+```
+
+**Bug 2 — `ImagePullBackOff` on deploy.** `helm upgrade` timed out,
+`kubectl describe pod` showed the real cause: k3s had no credentials
+to pull the image. Root cause: the `ghcr.io` package is deliberately
+private (a public package + a self-hosted runner is exactly the
+code-execution-from-forked-PRs risk GitHub itself flags). **Fix:**
+the chart references an `imagePullSecrets` name
+(`charts/anomaly-detector/values.yaml`), and the workflow
+creates/refreshes that exact secret every run from the same
+`GITHUB_TOKEN` already authenticating the `ghcr.io` push — idempotent
+via `--dry-run=client | kubectl apply`, so reruns don't fail
+"already exists":
+```yaml
+- name: Ensure ghcr.io pull secret exists in cluster
+  run: |
+    kubectl create secret docker-registry ghcr-pull-secret \
+      --docker-server=ghcr.io \
+      --docker-username=${{ github.actor }} \
+      --docker-password=${{ secrets.GITHUB_TOKEN }} \
+      --namespace default \
+      --dry-run=client -o yaml | kubectl apply -f -
+```
+
+**Bug 3 — the fix for bug 2 itself failed:**
+`error loading config file "/etc/rancher/k3s/k3s.yaml": permission
+denied`. This is the gap step 3's pre-flight check above didn't
+catch. Root cause: the interactive shell's `KUBECONFIG=~/.kube/config`
+(set in `.bashrc`) never reaches the `systemd`-managed runner service,
+which falls back to k3s's raw, root-only kubeconfig file. **Fix:**
+the actions-runner has its own `.env` file (a real, required file —
+check `~/actions-runner/.env` exists, it's part of the runner's own
+required-files list) that the listener loads into every job's
+environment, independent of the shell:
+```bash
+echo "KUBECONFIG=/home/clab/.kube/config" >> ~/actions-runner/.env
+sudo ~/actions-runner/svc.sh stop
+sudo ~/actions-runner/svc.sh start   # picks up .env on restart, not while already running
+```
+
+**Bug 4 — not a runtime failure, a self-caught mistake before
+shipping.** This doc originally said `get-helm-3` — stale from memory.
+Corrected in section 1 above before the first install, by checking
+Helm's own current docs rather than trusting recall.
 
 ## Verifying the whole loop, end to end
 

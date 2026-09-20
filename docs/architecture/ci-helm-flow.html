@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CI + Helm Flow</title>
+<style>
+  :root{
+    --bg:#eef1f6;
+    --surface:#ffffff;
+    --ink:#141c2b;
+    --muted:#57647a;
+    --line:#c9d2e0;
+    --gh:#2f6fed;
+    --gh-soft:#e6edfd;
+    --helm:#7c3aed;
+    --helm-soft:#f1e9fe;
+    --ok:#177a4b;
+    --ok-soft:#e3f5ec;
+    --warn:#b5590a;
+    --warn-soft:#fdeee0;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f1420;
+      --surface:#161d2c;
+      --ink:#e8ecf5;
+      --muted:#98a3b8;
+      --line:#2a3448;
+      --gh:#6d9bff;
+      --gh-soft:#1b2740;
+      --helm:#b28bff;
+      --helm-soft:#241a3a;
+      --ok:#4fd995;
+      --ok-soft:#12291f;
+      --warn:#f0a05a;
+      --warn-soft:#332210;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f1420;
+    --surface:#161d2c;
+    --ink:#e8ecf5;
+    --muted:#98a3b8;
+    --line:#2a3448;
+    --gh:#6d9bff;
+    --gh-soft:#1b2740;
+    --helm:#b28bff;
+    --helm-soft:#241a3a;
+    --ok:#4fd995;
+    --ok-soft:#12291f;
+    --warn:#f0a05a;
+    --warn-soft:#332210;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+    margin:0;
+    padding-inline:20px;
+    padding-block:40px 64px;
+  }
+  h1,h2,h3{font-family:"Sora",ui-sans-serif,system-ui,sans-serif;text-wrap:balance;margin:0}
+  code,.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;}
+
+  .wrap{max-width:1040px;margin-inline:auto}
+
+  header.top{margin-bottom:34px}
+  .eyebrow{
+    font-family:"IBM Plex Mono",monospace;
+    font-size:12px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:10px;
+  }
+  h1{font-size:clamp(28px,4vw,38px);font-weight:650;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:15.5px;max-width:62ch;margin-top:10px;line-height:1.55}
+
+  .legend{
+    display:flex;flex-wrap:wrap;gap:10px 18px;
+    margin-top:22px;padding:14px 16px;
+    background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  }
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .swatch{width:22px;height:3px;border-radius:2px;flex:none}
+  .swatch.gh{background:var(--gh)}
+  .swatch.helm{background:var(--helm)}
+  .swatch.ok{background:var(--ok)}
+  .swatch.dash{background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 9px)}
+
+  figure{margin:0 0 40px 0}
+  .diagram-frame{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:8px;
+    overflow-x:auto;
+  }
+  svg{display:block;min-width:920px;width:100%;height:auto}
+
+  figcaption{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+
+  .lane-label{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+
+  section.steps{margin-top:8px}
+  section.steps h2{font-size:20px;margin-bottom:18px}
+
+  .step{
+    display:grid;
+    grid-template-columns:34px 1fr;
+    gap:14px;
+    padding:16px 0;
+    border-top:1px solid var(--line);
+  }
+  .step:first-of-type{border-top:none}
+  .num{
+    width:30px;height:30px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;
+    color:#fff;
+  }
+  .num.gh{background:var(--gh)}
+  .num.helm{background:var(--helm)}
+  .num.ok{background:var(--ok)}
+
+  .step h3{font-size:15px;font-weight:650;margin-bottom:4px}
+  .step p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+  .step .path{
+    display:inline-block;margin-top:8px;
+    font-family:"IBM Plex Mono",monospace;font-size:12.5px;
+    background:var(--bg);border:1px solid var(--line);border-radius:6px;
+    padding:4px 8px;color:var(--ink);
+  }
+  .tag{
+    display:inline-block;font-family:"IBM Plex Mono",monospace;font-size:11px;
+    letter-spacing:.04em;text-transform:uppercase;
+    padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle;
+  }
+  .tag.gh{color:var(--gh);background:var(--gh-soft)}
+  .tag.helm{color:var(--helm);background:var(--helm-soft)}
+  .tag.ok{color:var(--ok);background:var(--ok-soft)}
+
+  section.endpoints{margin-top:44px}
+  section.endpoints h2{font-size:20px;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  td.mono{color:var(--ink)}
+  .table-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+  .table-wrap table{margin:0}
+  .table-wrap th:first-child,.table-wrap td:first-child{padding-left:16px}
+  .table-wrap th:last-child,.table-wrap td:last-child{padding-right:16px}
+
+  footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">NetMind AI — BACKLOG.md item 44</div>
+    <h1>How a git push becomes a running pod</h1>
+    <p class="sub">Two systems hand this off to each other, and neither leg is a one-way street. GitHub Actions runs on an outbound-only connection that's still genuinely bidirectional; Helm's own conversation with k3s is a separate round trip; and the container image itself makes an entirely independent second trip once the cluster goes looking for it.</p>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch gh"></span>GitHub Actions leg</div>
+      <div class="legend-item"><span class="swatch helm"></span>Helm / Kubernetes leg</div>
+      <div class="legend-item"><span class="swatch ok"></span>Verified live, 2026-09-20</div>
+      <div class="legend-item"><span class="swatch dash"></span>Separate network (containerlab)</div>
+    </div>
+  </header>
+
+  <figure>
+    <div class="diagram-frame">
+      <svg viewBox="0 0 1180 680" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bidirectional flow diagram of GitHub Actions and Helm deploying the anomaly detector onto k3s">
+        <defs>
+          <marker id="ghArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--gh)"></path>
+          </marker>
+          <marker id="helmArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--helm)"></path>
+          </marker>
+          <marker id="okArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--ok)"></path>
+          </marker>
+        </defs>
+
+        <!-- lane backgrounds -->
+        <rect x="20" y="30" width="1140" height="150" rx="12" fill="var(--gh-soft)" opacity="0.5"></rect>
+        <text x="40" y="54" class="lane-label" fill="var(--gh)">github.com — cloud</text>
+
+        <rect x="20" y="500" width="1140" height="160" rx="12" fill="var(--helm-soft)" opacity="0.5"></rect>
+        <text x="40" y="524" class="lane-label" fill="var(--helm)">home lab — k3s cluster</text>
+
+        <!-- === TOP LANE: GitHub === -->
+        <!-- Developer -->
+        <rect x="60" y="90" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--line)"></rect>
+        <text x="135" y="116" text-anchor="middle" font-family="Sora" font-size="13" font-weight="650" fill="var(--ink)">Developer</text>
+        <text x="135" y="134" text-anchor="middle" class="mono" font-family="IBM Plex Mono" font-size="10.5" fill="var(--muted)">git push origin main</text>
+
+        <!-- GitHub repo/Actions -->
+        <rect x="300" y="90" width="200" height="64" rx="10" fill="var(--surface)" stroke="var(--gh)" stroke-width="1.4"></rect>
+        <text x="400" y="112" text-anchor="middle" font-family="Sora" font-size="13" font-weight="650" fill="var(--ink)">GitHub repo + Actions</text>
+        <text x="400" y="130" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">queues build-test-deploy</text>
+        <text x="400" y="144" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">pacificpatel165/netmind-ai</text>
+
+        <!-- ghcr.io -->
+        <rect x="620" y="90" width="200" height="64" rx="10" fill="var(--surface)" stroke="var(--gh)" stroke-width="1.4"></rect>
+        <text x="720" y="112" text-anchor="middle" font-family="Sora" font-size="13" font-weight="650" fill="var(--ink)">ghcr.io</text>
+        <text x="720" y="130" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">private image registry</text>
+        <text x="720" y="144" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">netmind-anomaly-detector</text>
+
+        <!-- arrows top lane -->
+        <line x1="210" y1="120" x2="296" y2="120" stroke="var(--gh)" stroke-width="1.6" marker-end="url(#ghArrow)"></line>
+        <text x="253" y="112" text-anchor="middle" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">1 push</text>
+
+        <line x1="500" y1="110" x2="616" y2="110" stroke="var(--gh)" stroke-width="1.6" marker-end="url(#ghArrow)"></line>
+        <text x="558" y="102" text-anchor="middle" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">3 docker push</text>
+        <line x1="616" y1="134" x2="500" y2="134" stroke="var(--gh)" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#ghArrow)"></line>
+        <text x="558" y="150" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="var(--muted)">image:sha digest</text>
+
+        <!-- === MIDDLE: the runner, bridging both worlds === -->
+        <line x1="400" y1="154" x2="400" y2="300" stroke="var(--gh)" stroke-width="1.6" stroke-dasharray="2 5"></line>
+        <line x1="400" y1="300" x2="530" y2="340" stroke="var(--gh)" stroke-width="1.6" marker-end="url(#ghArrow)"></line>
+        <text x="330" y="230" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">2 long-poll</text>
+        <text x="330" y="243" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">(outbound only,</text>
+        <text x="330" y="256" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">runner-initiated)</text>
+        <text x="416" y="230" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">← job + logs</text>
+        <text x="416" y="243" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">  back over the</text>
+        <text x="416" y="256" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)">  same connection</text>
+
+        <rect x="440" y="300" width="280" height="90" rx="12" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"></rect>
+        <text x="580" y="326" text-anchor="middle" font-family="Sora" font-size="14" font-weight="650" fill="var(--ink)">Self-hosted runner</text>
+        <text x="580" y="344" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">Containerlab WSL2 distro (clab)</text>
+        <text x="580" y="358" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">systemd service · zero inbound ports</text>
+        <text x="580" y="374" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">bridges GitHub ⇄ the home-lab cluster</text>
+
+        <!-- ghcr push arrow down from runner -->
+        <line x1="620" y1="300" x2="700" y2="154" stroke="var(--gh)" stroke-width="1.2" stroke-dasharray="2 2"></line>
+
+        <!-- === runner to k3s: helm/kubectl leg === -->
+        <line x1="580" y1="390" x2="580" y2="500" stroke="var(--helm)" stroke-width="1.6" marker-end="url(#helmArrow)"></line>
+        <text x="596" y="440" font-family="IBM Plex Mono" font-size="9.5" fill="var(--helm)">4 helm upgrade --install</text>
+        <text x="596" y="453" font-family="IBM Plex Mono" font-size="9.5" fill="var(--helm)">  --set image.tag=$sha --wait</text>
+
+        <line x1="540" y1="500" x2="540" y2="390" stroke="var(--helm)" stroke-width="1.6" marker-end="url(#helmArrow)"></line>
+        <text x="440" y="440" text-anchor="end" font-family="IBM Plex Mono" font-size="9.5" fill="var(--helm)">rollout status: Available 1/1 ←</text>
+
+        <line x1="470" y1="390" x2="470" y2="500" stroke="var(--helm)" stroke-width="1.6" marker-end="url(#helmArrow)"></line>
+        <text x="384" y="470" text-anchor="end" font-family="IBM Plex Mono" font-size="9.5" fill="var(--helm)">5 kubectl apply</text>
+        <text x="384" y="483" text-anchor="end" font-family="IBM Plex Mono" font-size="9.5" fill="var(--helm)">  ghcr-pull-secret</text>
+
+        <!-- === BOTTOM LANE: k3s cluster === -->
+        <rect x="60" y="560" width="190" height="80" rx="10" fill="var(--surface)" stroke="var(--helm)" stroke-width="1.4"></rect>
+        <text x="155" y="586" text-anchor="middle" font-family="Sora" font-size="13" font-weight="650" fill="var(--ink)">k3s API server</text>
+        <text x="155" y="604" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">v1.36.4+k3s1</text>
+        <text x="155" y="618" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">Deployment + Secret</text>
+        <text x="155" y="632" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">applied here</text>
+
+        <rect x="330" y="560" width="200" height="80" rx="10" fill="var(--surface)" stroke="var(--helm)" stroke-width="1.4"></rect>
+        <text x="430" y="586" text-anchor="middle" font-family="Sora" font-size="13" font-weight="650" fill="var(--ink)">anomaly-detector pod</text>
+        <text x="430" y="604" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">NodePort 9805→30805</text>
+        <text x="430" y="618" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">imagePullSecrets:</text>
+        <text x="430" y="632" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">ghcr-pull-secret</text>
+
+        <line x1="250" y1="600" x2="326" y2="600" stroke="var(--helm)" stroke-width="1.6" marker-end="url(#helmArrow)"></line>
+        <text x="288" y="592" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="var(--helm)">schedules</text>
+
+        <!-- pod pulls image from ghcr, independent of runner -->
+        <line x1="430" y1="560" x2="720" y2="160" stroke="var(--gh)" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ghArrow)"></line>
+        <text x="600" y="380" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)" transform="rotate(-58 600 380)">6 cluster pulls the image itself,</text>
+        <text x="600" y="396" font-family="IBM Plex Mono" font-size="9.5" fill="var(--gh)" transform="rotate(-58 600 396)">using the secret from step 5</text>
+
+        <!-- Prometheus, separate network -->
+        <rect x="620" y="560" width="220" height="90" rx="10" fill="var(--surface)" stroke="var(--line)" stroke-dasharray="4 3"></rect>
+        <text x="730" y="586" text-anchor="middle" font-family="Sora" font-size="13" font-weight="650" fill="var(--ink)">Prometheus</text>
+        <text x="730" y="604" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">containerlab network</text>
+        <text x="730" y="618" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--muted)">172.100.100.30:9090</text>
+        <text x="730" y="632" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="var(--ok)">target: UP</text>
+
+        <line x1="620" y1="620" x2="534" y2="605" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#okArrow)"></line>
+        <text x="576" y="670" text-anchor="middle" font-family="IBM Plex Mono" font-size="9.5" fill="var(--ok)">7 scrape 172.100.100.1:30805/metrics</text>
+        <line x1="534" y1="640" x2="620" y2="632" stroke="var(--ok)" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#okArrow)"></line>
+
+        <!-- host bridge note -->
+        <text x="960" y="660" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="var(--muted)">WSL2 host bridges both networks at 172.100.100.1</text>
+      </svg>
+    </div>
+    <figcaption>Solid = the GitHub Actions leg (push → poll → build → push image). Purple = the Helm/kubectl leg (deploy command → rollout status). Dashed = the two round trips that happen outside either pipeline's direct control: the cluster pulling its own image, and Prometheus scraping the pod across a separate Docker network.</figcaption>
+  </figure>
+
+  <section class="steps">
+    <h2>The seven trips, in the order they actually happen</h2>
+
+    <div class="step">
+      <div class="num gh">1</div>
+      <div>
+        <h3>Push triggers the workflow <span class="tag gh">github</span></h3>
+        <p>A push touching <code>intelligence/anomaly-detection/**</code> or <code>charts/anomaly-detector/**</code> on <code>main</code> queues <code>anomaly-detector-ci.yml</code> on GitHub's side. Nothing runs yet — there's no runner listening to anything at this point, only a queued job.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="num gh">2</div>
+      <div>
+        <h3>The runner asks, GitHub answers — both over one outbound connection <span class="tag gh">github</span></h3>
+        <p>The self-hosted runner never accepts an inbound connection. It long-polls GitHub over outbound HTTPS, and GitHub hands the queued job (and later, job logs) back down that same connection. Genuinely two-way traffic, zero open ports on the WSL2 host.</p>
+        <span class="path">runner (Containerlab, clab user) → https://github.com</span>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="num gh">3</div>
+      <div>
+        <h3>Build, test, push the image <span class="tag gh">github</span></h3>
+        <p>Runner builds a venv with the system's own Python (3.11.2 — <code>actions/setup-python</code> doesn't support this distro), runs <code>test_detector.py</code>, then pushes the image to <code>ghcr.io</code> tagged with the real commit SHA — never <code>:latest</code>.</p>
+        <span class="path">ghcr.io/pacificpatel165/netmind-ai/netmind-anomaly-detector:&lt;sha&gt;</span>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="num helm">4</div>
+      <div>
+        <h3>Runner talks to k3s directly <span class="tag helm">helm</span></h3>
+        <p>Same runner, same job, switches to a completely different protocol — <code>kubectl</code>/Helm against the k3s API server, using the cluster-admin kubeconfig the Ansible playbook (item 11) already wired up. This is a local round trip on the same machine, not a network hop.</p>
+        <span class="path">helm upgrade --install netmind-anomaly-detector . --set image.tag=$sha --wait --timeout 2m</span>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="num helm">5</div>
+      <div>
+        <h3>A pull credential goes down before the image can come back up <span class="tag helm">helm</span></h3>
+        <p>Because the package is deliberately private, the runner also creates (or refreshes) a <code>docker-registry</code> Secret in the cluster from the same <code>GITHUB_TOKEN</code> that just authenticated the push — idempotent, so every run can safely repeat it.</p>
+        <span class="path">kubectl create secret docker-registry ghcr-pull-secret --dry-run=client -o yaml | kubectl apply -f -</span>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="num gh">6</div>
+      <div>
+        <h3>The cluster pulls the image on its own <span class="tag gh">github</span></h3>
+        <p>This is the part that's easy to miss: the runner never hands k3s the image bytes. Once the Deployment is scheduled, k3s's own container runtime pulls straight from <code>ghcr.io</code>, authenticating with the Secret from step 5 — a second, independent trip to the exact same registry, made by a completely different machine.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="num ok">7</div>
+      <div>
+        <h3>Prometheus scrapes back across a second network boundary <span class="tag ok">verified</span></h3>
+        <p>The pod now runs on k3s's Cilium pod network; Prometheus still runs as a containerlab node on a completely separate Docker network. Reachable only because both independently confirmed a path through the WSL2 host's own bridge interface before this chart was ever written.</p>
+        <span class="path">Prometheus (172.100.100.30) → 172.100.100.1:30805/metrics → real z-scores, target UP</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="endpoints">
+    <h2>Real endpoints in this flow</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Hop</th><th>Address</th><th>Carries</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Runner → GitHub</td><td class="mono">https://github.com/pacificpatel165/netmind-ai</td><td>job poll, logs, commit-SHA tag</td></tr>
+          <tr><td>Runner / cluster → registry</td><td class="mono">ghcr.io/pacificpatel165/netmind-ai/netmind-anomaly-detector</td><td>image push (runner), image pull (cluster)</td></tr>
+          <tr><td>Runner → k3s API</td><td class="mono">kubeconfig: /home/clab/.kube/config</td><td>helm upgrade, kubectl apply, rollout status</td></tr>
+          <tr><td>Cluster-external → pod</td><td class="mono">172.100.100.1:30805 (NodePort)</td><td>/metrics — scraped by Prometheus</td></tr>
+          <tr><td>Prometheus itself</td><td class="mono">172.100.100.30:9090</td><td>scrape target, queried by the detector for baselines</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    NetMind AI — <code>docs/architecture/ci-helm-flow.html</code> · built from the real BACKLOG.md item 44 close-out (PROGRESS_LOG.md entry 70) · every address and command here matches what actually ran, not an idealized version of the pipeline.
+  </footer>
+</div>
+</body>
+</html>
