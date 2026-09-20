@@ -34,7 +34,7 @@ on:
 
 permissions:
   contents: read
-  packages: write  # required to push to ghcr.io with the built-in GITHUB_TOKEN
+  packages: write  # required to push to ghcr.io; write includes read, so this same token can also pull the just-built private image below
 
 jobs:
   build-test-deploy:
@@ -74,6 +74,25 @@ jobs:
           context: intelligence/anomaly-detection
           push: true
           tags: ghcr.io/pacificpatel165/netmind-ai/netmind-anomaly-detector:${{ github.sha }}
+
+      # Added 2026-09-20, first real run: the ghcr.io package is
+      # deliberately private (GitHub itself flags a public package +
+      # self-hosted runner as a code-execution risk from forked PRs) -
+      # a private image means k3s needs its own pull credentials, not
+      # just the CLI's docker login above. Recreated every run (not a
+      # one-time kubectl secret) from the same GITHUB_TOKEN, via
+      # --dry-run=client | kubectl apply so it's safe to re-run
+      # (kubectl create alone would fail on the 2nd run - "already
+      # exists"). Chart references this exact secret name -
+      # see charts/anomaly-detector/values.yaml's imagePullSecrets.
+      - name: Ensure ghcr.io pull secret exists in cluster
+        run: |
+          kubectl create secret docker-registry ghcr-pull-secret \
+            --docker-server=ghcr.io \
+            --docker-username=${{ github.actor }} \
+            --docker-password=${{ secrets.GITHUB_TOKEN }} \
+            --namespace default \
+            --dry-run=client -o yaml | kubectl apply -f -
 
       # Immutable, traceable tag — the exact commit that built this
       # image — not `:latest`. Closes the KSV-0013 finding from item 39

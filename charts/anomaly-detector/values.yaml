@@ -16,6 +16,20 @@ image:
   tag: latest
   pullPolicy: IfNotPresent
 
+# Added 2026-09-20, first real CI run: the ghcr.io package is private
+# (deliberately - a public package + this project's self-hosted runner
+# would let GitHub Actions itself flag it as a code-execution risk from
+# forked PRs). A private image means k3s needs its own credentials to
+# pull it - the CI workflow creates/refreshes this exact secret, in
+# this same namespace, from the same GITHUB_TOKEN already used to push
+# (see .github/workflows/anomaly-detector-ci.yml's "Ensure ghcr.io pull
+# secret" step) before every `helm upgrade`. Harmless for the manual
+# `--set image.pullPolicy=Never` local-test path in this chart's
+# README - Kubernetes only looks up the secret when it actually needs
+# to pull, and Never never does.
+imagePullSecrets:
+  - name: ghcr-pull-secret
+
 service:
   # Deliberately NodePort, not ClusterIP — Prometheus scrapes this
   # from OUTSIDE the k3s cluster (it still runs as a containerlab
