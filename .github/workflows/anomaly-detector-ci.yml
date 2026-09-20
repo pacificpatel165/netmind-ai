@@ -1,0 +1,82 @@
+# NetMind AI — CI + Helm for component #5 (BACKLOG.md item 44).
+#
+# Runs on a SELF-HOSTED runner, not a GitHub-hosted one — deliberately:
+# a GitHub-hosted runner has no path to this project's k3s cluster
+# (it lives on Prashant's own machine, not exposed to the internet),
+# and a self-hosted runner needs no inbound exposure at all to solve
+# that (it long-polls GitHub over outbound HTTPS only, confirmed
+# against GitHub's own docs before choosing this design — see
+# PROGRESS_LOG.md). Install steps: docs/setup/11-ci-cd-and-helm.md.
+#
+# Action versions pinned to their current major releases as of
+# 2026-09-20 (verified live against each action's own repo, not
+# assumed from memory): actions/checkout@v7, actions/setup-python@v7,
+# docker/login-action@v3, docker/setup-buildx-action@v3,
+# docker/build-push-action@v6.
+name: anomaly-detector-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "intelligence/anomaly-detection/**"
+      - "charts/anomaly-detector/**"
+      - ".github/workflows/anomaly-detector-ci.yml"
+
+permissions:
+  contents: read
+  packages: write  # required to push to ghcr.io with the built-in GITHUB_TOKEN
+
+jobs:
+  build-test-deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: intelligence/anomaly-detection
+        run: pip install -r requirements.txt
+
+      # Same discipline as everything else here: nothing gets built or
+      # deployed unless the real, already-existing test suite passes
+      # first — not a new test, `test_detector.py` from item 30b.
+      - name: Run tests
+        working-directory: intelligence/anomaly-detection
+        run: pytest test_detector.py -v
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: intelligence/anomaly-detection
+          push: true
+          tags: ghcr.io/pacificpatel165/netmind-ai/netmind-anomaly-detector:${{ github.sha }}
+
+      # Immutable, traceable tag — the exact commit that built this
+      # image — not `:latest`. Closes the KSV-0013 finding from item 39
+      # for real, rather than the deliberate stopgap left in place there.
+      - name: Deploy to k3s with Helm
+        working-directory: charts/anomaly-detector
+        run: |
+          helm upgrade --install netmind-anomaly-detector . \
+            --set image.tag=${{ github.sha }} \
+            --wait --timeout 2m
+
+      - name: Verify rollout
+        run: kubectl rollout status deployment/anomaly-detector

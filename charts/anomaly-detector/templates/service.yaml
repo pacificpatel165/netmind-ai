@@ -1,0 +1,23 @@
+# NetMind AI — component #5, Service.
+#
+# type: NodePort deliberately, not the ClusterIP default — see
+# values.yaml's comment on `service.nodePort` for why (Prometheus
+# scrapes this from outside the cluster, on a separate Docker
+# network; only a NodePort's host-published port is a verified path
+# from there, confirmed live 2026-09-20).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "anomaly-detector.fullname" . }}
+  labels:
+    {{- include "anomaly-detector.labels" . | nindent 4 }}
+spec:
+  type: NodePort
+  selector:
+    {{- include "anomaly-detector.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: metrics
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+      nodePort: {{ .Values.service.nodePort }}
+      protocol: TCP

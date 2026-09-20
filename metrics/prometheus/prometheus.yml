@@ -23,6 +23,19 @@ scrape_configs:
   # metrics the detector computes from *this same* Prometheus's data,
   # exposed back on its own endpoint. See
   # intelligence/anomaly-detection/README.md.
+  #
+  # Target changed 2026-09-20 (BACKLOG.md item 44): the anomaly
+  # detector moved off containerlab and onto the real k3s cluster
+  # (charts/anomaly-detector/), so `clab-netmind-2node-anomaly-detector`
+  # no longer exists as a container on this Docker network. It's
+  # reached now via the WSL2 host's own bridge-gateway address on this
+  # network (172.100.100.1) plus the chart's NodePort (30805) — this
+  # Prometheus container reaching that host IP was verified live
+  # before making this change, not assumed:
+  #   docker exec clab-netmind-2node-prometheus wget -qO- \
+  #     --timeout=3 http://172.100.100.1:9090/-/healthy
+  # (a self-check against Prometheus's own port, proving the container
+  # can already reach that host interface at all).
   - job_name: netmind-anomaly-detector
     static_configs:
-      - targets: ["clab-netmind-2node-anomaly-detector:9805"]
+      - targets: ["172.100.100.1:30805"]

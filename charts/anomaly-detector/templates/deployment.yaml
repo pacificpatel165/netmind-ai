@@ -1,0 +1,54 @@
+# NetMind AI — component #5, Deployment.
+#
+# securityContext/resources here mirror the same real fixes applied
+# to k8s/proof-app/deployment.yaml (BACKLOG.md item 39, log 69) rather
+# than shipping this new workload with Kubernetes' insecure defaults
+# and having to re-discover the same 10+ findings a second time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "anomaly-detector.fullname" . }}
+  labels:
+    {{- include "anomaly-detector.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "anomaly-detector.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "anomaly-detector.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: anomaly-detector
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.service.port }}
+          env:
+            - name: PROMETHEUS_URL
+              value: {{ .Values.prometheus.url | quote }}
+            - name: EVAL_INTERVAL_SECONDS
+              value: {{ .Values.detector.evalIntervalSeconds | quote }}
+            - name: BASELINE_WINDOW
+              value: {{ .Values.detector.baselineWindow | quote }}
+            - name: ZSCORE_THRESHOLD
+              value: {{ .Values.detector.zscoreThreshold | quote }}
+            - name: LISTEN_PORT
+              value: {{ .Values.service.port | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

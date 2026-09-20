@@ -111,26 +111,20 @@ topology:
       ports:
         - "3000:3000" # Grafana UI reachable at http://localhost:3000 from Windows
 
-    # Component #5: anomaly detection. Queries Prometheus for a rolling
-    # baseline (avg/stddev over a window) per interface counter,
-    # computes a z-score, and exposes it back as its own Prometheus
-    # metrics — see intelligence/anomaly-detection/README.md. No ML/LLM
-    # yet, deliberately: a statistical baseline first, per the roadmap.
+    # Component #5: anomaly detection — MOVED OFF containerlab, 2026-09-20
+    # (BACKLOG.md item 44). It now runs as a real k3s Deployment,
+    # deployed via Helm (charts/anomaly-detector/) and built/pushed by
+    # CI (.github/workflows/anomaly-detector-ci.yml) rather than a
+    # hand-run `docker build` + a topology node here. Left this comment
+    # block in place, not deleted outright, so the history of why it
+    # used to live here (and the fact it moved, not just vanished) is
+    # visible to a future reader of this file, same discipline as the
+    # commented-out reasoning kept elsewhere in this project's docs.
     #
-    # No public image exists for this — it's project code, built
-    # locally before first deploy:
-    #   cd intelligence/anomaly-detection && docker build -t netmind-anomaly-detector:latest .
-    anomaly-detector:
-      kind: linux
-      image: netmind-anomaly-detector:latest
-      mgmt-ipv4: 172.100.100.50
-      env:
-        PROMETHEUS_URL: http://clab-netmind-2node-prometheus:9090
-        EVAL_INTERVAL_SECONDS: "30"
-        BASELINE_WINDOW: 15m
-        ZSCORE_THRESHOLD: "3.0"
-      ports:
-        - "9805:9805" # for ad hoc `curl http://localhost:9805/metrics` from Windows
+    # Reachable now at http://172.100.100.1:30805 (the WSL2 host's own
+    # bridge-gateway address on this network + the chart's NodePort) —
+    # see metrics/prometheus/prometheus.yml's scrape target and
+    # charts/anomaly-detector/README.md for the full picture.
 
     # Component #6: retrieval index. Vector store for this project's own
     # docs (README/design docs), chunked + embedded by

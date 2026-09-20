@@ -1,0 +1,54 @@
+# NetMind AI — component #5, Helm chart default values.
+#
+# image.tag defaults to "latest" here only as a placeholder for a
+# manual `helm install` on an already-built local image (matching the
+# old containerlab `docker build -t netmind-anomaly-detector:latest .`
+# behavior, for anyone testing the chart before CI exists). CI itself
+# always overrides this with the real commit-SHA tag
+# (`--set image.tag=<sha>`) — see .github/workflows/anomaly-detector-ci.yml.
+# `:latest` reaching a real deploy from CI would be the KSV-0013
+# finding all over again (BACKLOG.md item 39/44).
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/pacificpatel165/netmind-ai/netmind-anomaly-detector
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  # Deliberately NodePort, not ClusterIP — Prometheus scrapes this
+  # from OUTSIDE the k3s cluster (it still runs as a containerlab
+  # node on a separate Docker network), and only a NodePort's
+  # host-published port is a verified-reachable path from there.
+  # Confirmed live 2026-09-20: `docker exec clab-netmind-2node-prometheus
+  # wget ... http://172.100.100.1:9090/-/healthy` succeeded, proving
+  # Prometheus's container can already reach the WSL2 host's other
+  # network interfaces — the same path a NodePort publishes on.
+  port: 9805
+  nodePort: 30805
+
+# Reachable, verified live 2026-09-20: a debug pod on the k3s pod
+# network successfully curled Prometheus directly at this containerlab
+# IP (`clab-netmind-2node-prometheus`'s real address, not its
+# containerlab-DNS name — that name only resolves inside containerlab's
+# own Docker network, not from a k3s pod).
+prometheus:
+  url: "http://172.100.100.30:9090"
+
+detector:
+  evalIntervalSeconds: "30"
+  baselineWindow: "15m"
+  zscoreThreshold: "3.0"
+
+# Same hardening applied to k8s/proof-app/deployment.yaml (BACKLOG.md
+# item 39) — detector.py never writes to disk (confirmed by reading
+# the real source before setting readOnlyRootFilesystem), so no
+# writable volume is needed alongside it.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

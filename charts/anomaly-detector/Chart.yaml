@@ -1,0 +1,13 @@
+# NetMind AI — component #5 (anomaly detection), Helm chart.
+#
+# BACKLOG.md item 44 — first slice of moving an app-layer component
+# off containerlab and onto the real k3s cluster, deployed via CI
+# rather than a hand-run `docker build`. See charts/anomaly-detector/README.md
+# for the full picture (why this component first, how CI deploys it,
+# how it reaches Prometheus and gets scraped back).
+apiVersion: v2
+name: anomaly-detector
+description: NetMind AI anomaly detector — rolling z-score baseline over gnmic/Prometheus telemetry
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
