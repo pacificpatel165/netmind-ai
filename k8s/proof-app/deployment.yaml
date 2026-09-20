@@ -6,6 +6,18 @@
 # k3s + Cilium are doing real, non-synthetic load-balancing: repeated
 # curls against the Service IP should land on different pod names
 # (see /info in app.py).
+#
+# Hardened 2026-09-20 (BACKLOG.md item 39) -- securityContext and
+# resource limits added after a real `trivy k8s` scan found this
+# Deployment running with Kubernetes' default (root, unrestricted)
+# security context and no resource requests/limits (18 findings,
+# KSV-0001 through KSV-0118). Verified safe against the real app.py:
+# it never writes to disk (no logging, no temp files, no uploads --
+# just three JSON-returning Flask routes), so readOnlyRootFilesystem
+# needed no writable volume added alongside it. `image:` deliberately
+# still says `:latest` here (also flagged, KSV-0013) -- fixing that
+# properly means a real immutable tag from a registry, which is what
+# BACKLOG.md item 44 (CI + Helm) exists to do; not duplicated here.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,12 +34,31 @@ spec:
       labels:
         app: netmind-proof-app
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: proof-app
           image: netmind-proof-app:latest
           imagePullPolicy: Never # locally built + imported into containerd, no registry
           ports:
             - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
           readinessProbe:
             httpGet:
               path: /healthz

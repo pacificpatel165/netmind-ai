@@ -1,0 +1,47 @@
+# NetMind AI — component #4 (Kubernetes), the k3s proof workload.
+#
+# Added 2026-09-20 (BACKLOG.md item 39) -- closes a gap both `trivy k8s`
+# and kube-bench independently flagged: no NetworkPolicy exists for any
+# namespace in this cluster (kube-bench 5.3.2 "Ensure that all
+# Namespaces have Network Policies defined"), meaning any pod can
+# currently reach netmind-proof-app on any port with no restriction at
+# all. Written as a CiliumNetworkPolicy rather than a plain Kubernetes
+# NetworkPolicy specifically to exercise Cilium's own policy engine
+# (this project's differentiated angle -- see PROGRESS_LOG.md entry 68)
+# and so Hubble can show real enforcement, not just that a YAML file
+# was applied.
+#
+# What this actually does, verified against Cilium's own policy docs
+# before writing (not guessed):
+#   - Once a CiliumNetworkPolicy selects an endpoint and has an
+#     `ingress` section, that endpoint moves to default-deny for
+#     ingress -- only what's explicitly allowed below gets through,
+#     everything else is dropped.
+#   - `fromEndpoints: - {}` with no namespace label in the selector
+#     scopes to pods in THIS SAME NAMESPACE only (Cilium's namespace
+#     scoping default for CiliumNetworkPolicy/NetworkPolicy CRDs) --
+#     so this allows any pod in `default` (including the ad hoc
+#     `kubectl run curl-test ...` debug pods this project already uses
+#     for verification) to reach proof-app on 8080, and blocks
+#     everything from any other namespace.
+#   - No `egress` section is defined, so proof-app's own outbound
+#     traffic (there isn't any beyond DNS resolution it never actually
+#     uses -- app.py makes no outbound calls) stays unrestricted by
+#     this policy; scoping egress too was deliberately left out of this
+#     pass to keep the fix focused on the actual finding (unrestricted
+#     ingress), not to expand scope.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: netmind-proof-app-ingress
+spec:
+  endpointSelector:
+    matchLabels:
+      app: netmind-proof-app
+  ingress:
+    - fromEndpoints:
+        - {}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
