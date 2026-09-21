@@ -223,15 +223,30 @@
         # text) -- found live, 2026-09-19 -- so pick the first *non-empty*
         # line rather than assuming line 0 always has the version string.
         #
-        # Correction, 2026-09-21 (found live, from-scratch rebuild): the
-        # line below originally read `select('trim')` -- invalid, `trim`
-        # is a Jinja2 *filter*, not a *test*, so `select()` (which takes a
-        # test name) rejected it outright ("No test named 'trim'"),
-        # failing every single item on this loop, every run, regardless
-        # of which tool. Fixed to what was actually meant: trim each line
-        # first (map), then keep only the truthy (non-empty) ones
-        # (select with no test name = the default truthy test).
-        first_nonempty_line: "{{ (item.stdout_lines | map('trim') | select | list | first) if item.stdout_lines is defined else '' }}"
+        # Correction, 2026-09-21 (found live, from-scratch rebuild, take
+        # 1): the line below originally read `select('trim')` -- invalid,
+        # `trim` is a Jinja2 *filter*, not a *test*, so `select()` (which
+        # takes a test name) rejected it outright ("No test named
+        # 'trim'"), failing every item on this loop, every run. Fixed to
+        # trim each line first (map), then keep only the truthy
+        # (non-empty) ones (select with no test name = the default
+        # truthy test).
+        #
+        # Correction, 2026-09-21 (found live, take 2): "first non-empty
+        # line" isn't good enough either -- containerlab's ASCII-art
+        # banner is itself several non-empty lines, so that logic picked
+        # a banner line instead of the real `version: 0.79.0` line
+        # beneath it (confirmed live: the printed summary showed raw
+        # banner glyphs). Fixed to prefer the first non-empty line that
+        # actually contains the word "version" (case-insensitive) --
+        # true for every tool here (Docker, containerlab, gnmic, rsync,
+        # Cilium CLI all include it) -- falling back to the old
+        # first-non-empty-line behavior only if no line matches, so a
+        # future tool without "version" in its output degrades
+        # gracefully instead of erroring.
+        nonempty_lines: "{{ (item.stdout_lines | map('trim') | select | list) if item.stdout_lines is defined else [] }}"
+        version_lines: "{{ nonempty_lines | select('search', '(?i)version') | list }}"
+        first_nonempty_line: "{{ (version_lines | first) if (version_lines | length > 0) else (nonempty_lines | first) }}"
       ansible.builtin.debug:
         msg: "{{ item.item.name }}: {{ 'OK — ' + (first_nonempty_line | default('installed', true)) if item.rc == 0 else 'MISSING / FAILED' }}"
       loop: "{{ final_checks.results }}"
