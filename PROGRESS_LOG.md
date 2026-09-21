@@ -33,6 +33,29 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-21 (72) — Item 41 in progress: doc 01 rewritten (tool-organized) for the from-scratch rebuild test, one real playbook bug found and fixed
+
+**Focus:** item 41 (11→39→44→40→**41**→42→43) — prove the setup docs are actually complete by rebuilding component #1 from a genuinely torn-down state, following only `docs/setup/01-network-lab-environment.md` rather than remembered steps. Full host-tool teardown (everything, including Docker/containerlab/k3s/Cilium/terraform, distro kept) already completed and verified live in the prior session; this entry covers the doc rewrite that came before resuming the actual reinstall, plus the first real bug the reinstall surfaced.
+
+**Doc rewrite (`docs/setup/01-network-lab-environment.md`), through three rounds of user feedback:**
+1. First pass was narrative/theoretical — rejected: "more theoretical then installation procedure... reading lot of stuff and gotcha all is no sense."
+2. Second pass cut it to a short numbered procedure but split troubleshooting into a separate file — rejected: "Lets not separate it out Troubleshooting guide as different docs."
+3. Final structure, confirmed acceptable: organized **by tool** (Prerequisites → Repository → Ansible → Docker Engine → Containerlab → gnmic → Kubernetes (k3s) → Cilium), each section fully self-contained with exactly Setup / Configuration / Test / Troubleshooting Notes / Teardown, numbered 0–7 so a user always knows which step they're on, with a top-of-doc "what gets installed" table and a shell-context legend (🪟 PowerShell / 🐧 Containerlab distro / 📦 `sr_cli`) tagging every section so it's unambiguous which shell each command runs in.
+
+**Two real gaps caught during this rewrite, both fixed before the user ever hit them:**
+- No path from a bare Windows laptop to `~/netmind-lab` existed in the doc at all — every later section assumed that path already existed. Added section 1 (Repository): clone to the Windows-mounted path, then run `sync-to-lab.sh` for the first native sync.
+- That first `sync-to-lab.sh` call depends on `rsync`, which wasn't installed until section 2's Ansible run — a genuine chicken-and-egg bug on a truly fresh machine. Fixed by installing `git` and `rsync` together in section 1's Setup, with a note explaining why it can't wait for Ansible.
+
+**Real bug found live during the actual rebuild (user ran the doc for real):** `ansible-playbook bootstrap-lab-host.yml` failed on the Cilium CLI download task — `"/bin/sh: 1: set: Illegal option -o pipefail"`. Root cause: `ansible.builtin.shell` runs under `/bin/sh` by default, which is `dash` on this distro; `dash` doesn't support `set -o pipefail`, only `bash` does. The other two `shell` tasks in the playbook (Docker/containerlab install, gnmic install) were unaffected — both explicitly pipe into `bash` themselves rather than relying on the module's default shell, so this was the only instance. Fixed in `provisioning/ansible/bootstrap-lab-host.yml` by adding `executable: /bin/bash` to that task's `args`, with a comment explaining why (forcing bash, not dropping `pipefail`, since losing that safety check would be the wrong fix). Pushed to the device; not yet re-run to confirm the fix works — that's the immediate next step.
+
+**Also confirmed, not a gap:** user asked whether Ollama's install was missing from doc 01 — it isn't; it's correctly out of scope there and already fully documented in `docs/setup/07-diagnosis-assistant.md` (zstd → Ollama → model pull/benchmark → the Llama 3.1 8B / host-installed / `keep_alive:0` decisions from entries 12–16), same per-component doc-ownership pattern as every other component.
+
+**Not yet done:** re-run the Ansible playbook to confirm the pipefail fix actually resolves the Cilium CLI download; then resume the live rebuild through k3s + Cilium + BGP peering; then close item 41 with a real exit-criterion verification (the section 7 Test table in the rewritten doc) rather than just "the doc reads well."
+
+**Open questions:** none blocking — user is continuing the rebuild independently before the next session.
+
+---
+
 ### 2026-09-21 (71) — Item 40 closed: full project + diagram review, all docs and Artifacts resynced against real current state
 
 **Focus:** item 40 from the confirmed 7-step sequence (11→39→44→40→41→42→43) — sweep every doc and every published claude.ai Artifact against what's actually built, rather than assuming the docs kept pace with entries 62–70's fast-moving build. Same discipline as the "catch the stale doc" pattern already hit three times before (entries 36, 51, 62), applied deliberately and comprehensively this time instead of opportunistically.

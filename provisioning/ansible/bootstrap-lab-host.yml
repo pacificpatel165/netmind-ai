@@ -179,6 +179,15 @@
           args:
             chdir: /tmp
             creates: /tmp/cilium-linux-amd64.tar.gz
+            # ansible.builtin.shell runs under /bin/sh by default, which is
+            # dash on this distro -- dash doesn't support `set -o pipefail`
+            # ("Illegal option -o pipefail", found live 2026-09-21 on a
+            # from-scratch rebuild). bash does, and the script above needs
+            # it (a failed `curl` inside the pipeline must fail the whole
+            # command). Force bash explicitly rather than dropping
+            # pipefail -- silently losing that safety check to work around
+            # dash would be the wrong fix.
+            executable: /bin/bash
 
         - name: Extract the Cilium CLI to /usr/local/bin
           ansible.builtin.unarchive:
@@ -213,7 +222,16 @@
         # clab version's first output line is blank (an ASCII banner, not
         # text) -- found live, 2026-09-19 -- so pick the first *non-empty*
         # line rather than assuming line 0 always has the version string.
-        first_nonempty_line: "{{ (item.stdout_lines | select('trim') | list | first) if item.stdout_lines is defined else '' }}"
+        #
+        # Correction, 2026-09-21 (found live, from-scratch rebuild): the
+        # line below originally read `select('trim')` -- invalid, `trim`
+        # is a Jinja2 *filter*, not a *test*, so `select()` (which takes a
+        # test name) rejected it outright ("No test named 'trim'"),
+        # failing every single item on this loop, every run, regardless
+        # of which tool. Fixed to what was actually meant: trim each line
+        # first (map), then keep only the truthy (non-empty) ones
+        # (select with no test name = the default truthy test).
+        first_nonempty_line: "{{ (item.stdout_lines | map('trim') | select | list | first) if item.stdout_lines is defined else '' }}"
       ansible.builtin.debug:
         msg: "{{ item.item.name }}: {{ 'OK — ' + (first_nonempty_line | default('installed', true)) if item.rc == 0 else 'MISSING / FAILED' }}"
       loop: "{{ final_checks.results }}"
