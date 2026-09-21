@@ -4,7 +4,7 @@
 
 | Item | Value |
 |------|-------|
-| **Status** | ✅ Components #1–#10 built and live-verified — the full detect→diagnose→propose→approve→execute pipeline runs end to end against a real network lab, proven twice (once per write-back protocol). Component #11 (IaC/environment provisioning) and a set of platform-quality improvements (see `docs/roadmap/BACKLOG.md`) are what's left. |
+| **Status** | ✅ All 11 original components built and live-verified — the full detect→diagnose→propose→approve→execute pipeline runs end to end, proven twice (once per write-back protocol). ✅ Both phase-2 gaps closed: Kubernetes (k3s + Cilium, BGP-peered to the lab) and AWS networking (Terraform on LocalStack). ✅ Environment provisioning (Ansible), K8s/Cilium security hardening (a real Trivy/kube-bench finding-to-fix loop), and a CI/CD + Helm pipeline for the anomaly detector are all built and live-verified. What's left: a full project/diagram review (in progress), a from-scratch rebuild test, the personal platform (phase 1 of the original plan, never started), and job-search strategy — see `docs/roadmap/BACKLOG.md`'s working-order sequence. |
 | **Author** | Prashant Patel |
 | **Positioning** | Architecture & security-design judgment, not a coding-depth showcase — see "How this is positioned" below |
 | **License** | MIT (code) · CC-BY 4.0 (write-ups, under `docs/`) |
@@ -40,13 +40,16 @@ This project is built to demonstrate senior-level system-design and security jud
 | Configuration push | NETCONF, JSON-RPC | Built, live — both protocols proven |
 | Metrics store | Prometheus | Built, live |
 | Dashboards | Grafana | Built, live |
-| Anomaly detection | Rolling z-score baseline | Built, live |
+| Anomaly detection | Rolling z-score baseline; deployed via Helm/CI onto k3s (item 44) | Built, live |
 | Retrieval | Chroma (vector store) | Built, live |
-| AI / diagnosis | Local LLM via Ollama (Llama 3.1 8B), hybrid PromQL templates + validated fallback | Built, live |
+| AI / diagnosis | Local LLM via Ollama (Llama 3.1 8B) by default, with a Groq/Gemini provider abstraction | Built, live |
 | Security gate | Human approval (default-deny), append-only audit log | Built, live |
 | Config-push executor | Applies approved changes, verifies against real device state | Built, live |
-| Kubernetes, AWS networking | Not yet built — see `docs/roadmap/BACKLOG.md` | Planned |
-| IaC (Terraform/Ansible) | Not yet built — component #11 | Planned |
+| Kubernetes (k3s + Cilium) | Real cluster, BGP-peered to the lab underlay, real workloads deployed | Built, live |
+| K8s/Cilium security hardening | Trivy/kube-bench finding-to-fix loop against the live cluster — hardened `securityContext`, resource limits, first `CiliumNetworkPolicy` | Built, live |
+| CI/CD + Helm | GitHub Actions (self-hosted runner) → `ghcr.io` → Helm → k3s, for the anomaly detector | Built, live |
+| AWS networking | Terraform on LocalStack — VPC, subnets, routing, security groups | Built, live |
+| IaC (Ansible) | Host-bootstrap playbook, idempotent (component #11) | Built, live — first-time-install paths still unverified until item 41's rebuild test |
 | Kafka buffer | Deliberately deferred, no second consumer yet | Deferred |
 
 ---
@@ -57,9 +60,12 @@ This repo's phases mirror the living project plan in `docs/roadmap/SIGNAL_PATH.m
 
 1. **Telemetry & data** (components #1–#4) — ✅ done, live-verified. Write-up: `docs/journal/2026-09-phase1-telemetry-data.md`.
 2. **AI layer + closed loop + security gate** (components #5–#10) — ✅ done, live-verified, both write-back protocols proven. Write-up: `docs/journal/2026-09-phase2-ai-layer-security-gate.md`.
-3. **Platform-quality pass** — closing real gaps surfaced by building phases 1–2: automated per-component test scripts, Kubernetes and AWS networking (named in the original plan, not yet started), a real environment-provisioning story (component #11), and reducing operational friction (dependency/venv sprawl, the Windows-mount-plus-sync workflow). Tracked in `docs/roadmap/BACKLOG.md`.
-4. **Upstream contribution** — at least one substantive PR to an existing project in this space (e.g. `gnxi`, `srl-telemetry-lab`, `gtexporter`).
-5. **Security hardening (extends the core)** — Kubernetes/Cilium zero-trust policies, secrets management, image scanning, and runtime security applied to this project itself, continuing the same security story rather than introducing a new one.
+3. **Platform-quality pass** — ✅ done. Automated per-component test scripts, Kubernetes (k3s + Cilium, BGP-peered to the lab underlay), AWS networking (Terraform on LocalStack), a real environment-provisioning story (Ansible, component #11), and reduced operational friction (shared venv, doc sweeps). Full detail in `docs/roadmap/BACKLOG.md`'s working order.
+4. **Security hardening (extends the core)** — ✅ first finding-to-fix loop done: a real `trivy k8s`/`kube-bench` scan against the live cluster found and fixed 18 misconfigurations (hardened `securityContext`, resource limits, the first `CiliumNetworkPolicy` anywhere in this cluster), verified two independent ways. Broader coverage (Hubble Relay, a wider findings sweep) stays open as a possible future continuation, not assumed done.
+5. **CI/CD + Helm** — ✅ done for the anomaly detector: GitHub Actions (self-hosted runner, zero inbound exposure) builds, tests, and pushes to `ghcr.io` with an immutable tag; a Helm chart deploys onto the real k3s cluster. Diagram: `docs/architecture/ci-helm-flow.html`. Scoped to one component first — whether the rest of the containerlab-hosted app-layer components (Prometheus, Grafana, Chroma) follow the same path is still open.
+6. **Upstream contribution** — not yet started. At least one substantive PR to an existing project in this space (e.g. `gnxi`, `srl-telemetry-lab`, `gtexporter`).
+7. **Personal platform** (phase 1 of the *original* plan) — not yet started. The one piece of the original roadmap never begun at all; NetMind's build went straight through instead. Next in the working-order sequence after a full doc/diagram review and a from-scratch rebuild test.
+8. **Job-search strategy** — open. Timing (apply now vs. now that the closed-loop piece exists) and positioning haven't been explicitly revisited since the loop closed.
 
 Each phase gets its own ADR-style write-up under `docs/journal/` once real work lands — not before, so nothing here is aspirational marketing.
 

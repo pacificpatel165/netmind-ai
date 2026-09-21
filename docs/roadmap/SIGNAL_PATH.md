@@ -2,6 +2,8 @@
 
 NetMind AI is the flagship project inside a broader career-reboot plan called Signal Path, tracked as a living document outside this repo. This file is the markdown summary — read it for context on *why* this project is built the way it is; check the living version for anything that may have moved since this was last synced.
 
+**Status, 2026-09-21 (item 40 review):** everything in phase-5/6 below (NetMind AI itself, both write-back protocols, the security gate) is built and live-verified, and the "real gaps" named in phase 2 — Kubernetes and AWS networking — are both closed now too, along with environment provisioning (Ansible), a real K8s/Cilium security-hardening pass, and a CI/CD+Helm pipeline. The one piece of the *original* plan never actually started is phase 1 (the personal platform) — NetMind's build went straight through instead, a deliberate reordering, not an oversight. See `README.md`'s status table and `docs/roadmap/BACKLOG.md`'s working-order sequence for exactly what's built vs. still open; this file's phase list below is kept as the original planning narrative, not rewritten to match execution order.
+
 ## Background
 
 18+ years in telecom/IT, most recently ~9.5 years as System Architect/Product Owner (Capgemini/Adtran), building NETCONF/RESTCONF/YANG-based NMS cloud plugins at scale in production. Re-entering IT after a career interruption, targeting a role that reflects that seniority — not an entry-tier automation position.

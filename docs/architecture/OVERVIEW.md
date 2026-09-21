@@ -2,6 +2,8 @@
 
 This document describes the intended architecture. It is written ahead of the code deliberately — the roadmap builds phase by phase (telemetry first, AI layer and security gate second), and this file gets corrected against reality as each phase lands. Treat anything below as a design intent, not a claim about what's implemented. A diagrammed, visual version of this document (with the mechanism drawn out box-by-box) is published separately — link it here once it has a permanent home; until then this file is the source of truth.
 
+**Status, 2026-09-21 (item 40 review):** the design intent below matches what's actually built — the security-gate invariant, the detect→diagnose→propose→approve→execute loop, and the anomaly-detection/diagnosis-assistant split are all live-verified as described. Not yet reflected here as a design decision: the K8s/Cilium platform this now runs on has its own real hardening pass (`BACKLOG.md` item 39) and the anomaly detector is deployed via a CI/CD+Helm pipeline rather than a hand-run container (item 44) — both operational/deployment concerns, not changes to the architecture this document describes. See `docs/architecture/component-diagram.md` and `docs/architecture/ci-helm-flow.html` for how those actually run.
+
 ## System shape
 
 ```

@@ -37,13 +37,15 @@ flowchart TB
                 GNMIC["gnmic collector<br/>.20 · :9804 /metrics"]:::collector
                 PROM["Prometheus<br/>.30 · :9090 UI"]:::metrics
                 GRAFANA["Grafana<br/>.40 · :3000 UI"]:::dashboard
-                ANOMALY["anomaly-detector<br/>.50 · :9805 /metrics<br/>(built locally, no public image)"]:::intelligence
                 CHROMA["Chroma<br/>.60 · :8000 REST API"]:::intelligence
             end
             OUT["telemetry/output/netmind-telemetry.jsonl"]:::distro
             INGEST["ingest.py / query.py<br/>docker run, on demand<br/>(not a topology node)"]:::muted
             OLLAMA["Ollama daemon<br/>:11434 · llama3.1:8b<br/>host-installed, not containerized"]:::muted
             DIAG["diagnosis-assistant<br/>assistant.py / run.sh<br/>venv, on demand<br/>(not a topology node)"]:::intelligence
+        end
+        subgraph K3S["k3s cluster (Cilium CNI) — real app-workload substrate"]
+            ANOMALY["anomaly-detector pod<br/>NodePort 9805→30805<br/>deployed via Helm + CI (item 44)<br/>ghcr.io, immutable tag"]:::intelligence
         end
     end
 
@@ -56,16 +58,29 @@ flowchart TB
     GNMIC -->|writes JSON| OUT
     PROM -->|"GET /metrics every 10s"| GNMIC
     GRAFANA -->|"queries (datasource)"| PROM
-    ANOMALY -->|"PromQL: rate + rolling avg/stddev"| PROM
-    PROM -->|"GET /metrics every 10s"| ANOMALY
+    ANOMALY -->|"PromQL, via host bridge 172.100.100.1"| PROM
+    PROM -->|"GET 172.100.100.1:30805/metrics every 10s"| ANOMALY
     INGEST -.->|"embed + upsert / query"| CHROMA
     DIAG -.->|"HTTP :8000 retrieve"| CHROMA
     DIAG -.->|"HTTP :9090 hybrid PromQL"| PROM
     DIAG -.->|"HTTP :11434 /api/generate"| OLLAMA
 ```
 
-**Status note:** Components #1–7 are all confirmed working as of
-2026-09-13. Component #6 (retrieval index) is verified end to end:
+**anomaly-detector moved off containerlab and onto k3s, 2026-09-20 (`BACKLOG.md` item 44).** It's no longer a `linux`-kind containerlab node — it's a real k3s Deployment, hardened with the same `securityContext`/resource-limit pattern applied cluster-wide in item 39, built and deployed by a real CI pipeline (GitHub Actions, self-hosted runner → `ghcr.io` with an immutable commit-SHA tag → Helm) instead of a hand-run `docker build`. Reachable from Prometheus (still on containerlab's Docker network) via the WSL2 host's own bridge interface (`172.100.100.1:30805`), verified live in both directions before this chart was written. Full seven-hop flow, including the two round trips that aren't obvious from the topology diagram alone (the cluster pulling its own image from `ghcr.io`, Prometheus scraping across the network boundary): `docs/architecture/ci-helm-flow.html`.
+
+**K8s/Cilium security hardening, 2026-09-20 (`BACKLOG.md` item 39).** `k8s/proof-app/` now runs the same hardened `securityContext` pattern, plus the cluster's first `CiliumNetworkPolicy` (same-namespace-only ingress) — found via a real `trivy k8s`/`kube-bench` scan (18 misconfigurations, 3 independent verification methods), not added speculatively. Not shown as a separate diagram node since it's a policy/config layer on an existing component, not a new one.
+
+**Status note (updated 2026-09-21, item 40):** All 11 original components
+are built and live-verified, plus the platform-quality pass (Kubernetes,
+AWS networking, Ansible provisioning), K8s/Cilium security hardening
+(item 39), and CI/CD + Helm for the anomaly detector (item 44) — see
+`README.md`'s status table and `docs/roadmap/BACKLOG.md`'s working
+order for the full current picture. The narrative below (components
+#1–7, dated 2026-09-13) is kept as-is since it's still accurate for
+what it describes — read it as the original build-out story, not the
+current state summary.
+
+Component #6 (retrieval index) is verified end to end:
 `ingest.py` chunked and embedded this project's own docs into Chroma
 (141 chunks from 12 documents), and `query.py` returned genuinely
 relevant results for a real question — see `PROGRESS_LOG.md` entry
@@ -156,9 +171,13 @@ its reasoning in `docs/roadmap/BACKLOG.md`.
 | sync-to-lab.sh | Windows ↔ WSL2 boundary | copies the repo to native fs before every deploy | — | ✅ verified |
 | Prometheus | Containerlab distro (Docker container) | metrics store — scrapes gnmic directly, no persistence yet | 172.100.100.30 · :9090 | ✅ verified |
 | Grafana | Containerlab distro (Docker container) | dashboards on top of Prometheus, provisioned as code | 172.100.100.40 · :3000 | ✅ verified |
-| anomaly-detector | Containerlab distro (Docker container, built locally) | rolling z-score anomaly detection on interface counters, no ML/LLM yet | 172.100.100.50 · :9805 | ✅ verified |
+| anomaly-detector | **k3s cluster** (Helm + CI, moved off containerlab 2026-09-20, item 44) | rolling z-score anomaly detection on interface counters, no ML/LLM yet | NodePort 172.100.100.1:30805 | ✅ verified |
 | Chroma | Containerlab distro (Docker container) | vector store for this project's own docs, no persistence yet | 172.100.100.60 · :8000 | ✅ verified |
 | ingest.py / query.py | Containerlab distro (docker run, on demand — built locally) | chunk+embed docs into Chroma / prove retrieval works | — | ✅ verified |
 | Ollama | Containerlab distro (host-installed, not containerized) | local LLM daemon — serves Llama 3.1 8B, `keep_alive:0` per request | localhost:11434 | ✅ verified |
 | diagnosis-assistant | Containerlab distro (host-level venv, on demand — built locally) | hybrid PromQL + retrieval-grounded LLM answers, cited | — | ✅ verified |
 | k3s + Cilium | Containerlab distro (k3s host-installed; Cilium as CNI) | K8s cluster; real workload proven (`k8s/proof-app/`); BGP-peers with `srl1` over reserved `e1-2` (ASN 65002 ↔ 65001), Pod CIDR `10.0.0.0/24` advertised and validly installed | 192.168.99.1 (e1-2 underlay) | ✅ verified (BACKLOG.md item 4, log 62–64) |
+| K8s/Cilium hardening | k3s cluster (policy/config on existing workloads, no new node) | hardened `securityContext` + resource limits on `netmind-proof-app`; first `CiliumNetworkPolicy` anywhere in this cluster (same-namespace ingress only) | — | ✅ verified — 18 findings → 2 deliberate deferrals (BACKLOG.md item 39, log 69) |
+| GitHub Actions self-hosted runner | Containerlab distro (systemd service) | CI: test → build → push to `ghcr.io` (immutable tag) → `helm upgrade` against k3s; outbound-only, zero inbound exposure | — | ✅ verified (BACKLOG.md item 44, log 70) |
+| Ansible host-bootstrap | Containerlab distro (idempotent playbook) | Docker CE + containerlab, gnmic, rsync, SSH key, kubeconfig wiring, Cilium CLI — the ~10 manually-typed setup steps turned into one playbook | — | ✅ verified for skip-path; first-time-install paths unverified until item 41 (BACKLOG.md item 11, log 66–67) |
+| AWS networking (LocalStack) | Containerlab distro (Docker container) | VPC, subnets, routing, security groups via Terraform — public cloud networking gap, distinct from this project's on-prem/telecom background | localhost:4566 | ✅ verified, 10/10 resources + independent `awslocal` checks (BACKLOG.md item 29, log 56–57) |
