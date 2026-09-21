@@ -33,6 +33,36 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-21 (73) — `provisioning/ansible/bootstrap-lab-host.yml` fully verified live: three real bugs found and fixed, playbook now runs clean end to end
+
+**Focus:** continuation of entry 72/item 41's live rebuild — actually re-run the Ansible playbook after the pipefail fix and confirm it, rather than assume one fix was the whole story. It wasn't; two more real bugs were hiding behind it, only surfaced because this was a genuine from-scratch run exercising code paths that "already bootstrapped" runs (entry 67) never touched.
+
+**Bug 1 — `set -o pipefail` under the wrong shell (found first, entry 72):** `ansible.builtin.shell` defaults to `/bin/sh` (dash on this distro), which doesn't support `set -o pipefail` — `"/bin/sh: 1: set: Illegal option -o pipefail"` on the Cilium CLI download task. Fixed with `executable: /bin/bash` on that task.
+
+**Bug 2 — re-running the fixed playbook still failed identically:** not a new bug, a process gap — the fix landed on the Windows-side clone but the user re-ran from `~/netmind-lab` (the native WSL2 copy), which only updates via `sync-to-lab.sh` and isn't a live mount. No code changed; fixed by syncing before re-running, and added an explicit Troubleshooting entry + a sync-first instruction to doc 01 section 2 so this doesn't recur.
+
+**Bug 3 — `select('trim')` is invalid Jinja, found once bug 1 was actually fixed:** with the Cilium download finally succeeding, the playbook reached the final summary task for the first time in this session and failed there — `select('trim')`: `trim` is a Jinja2 *filter*, not a *test*, so `select()` (which takes a test name) rejected it outright, failing every item on the loop regardless of tool. This line had never actually been exercised in a passing run before (entry 67's run either skipped or never reached this exact code shape). Fixed to `map('trim') | select` (trim first, then keep only truthy/non-empty lines) — verified locally against representative input before pushing, not just reasoned about.
+
+**Bug 4 — "first non-empty line" isn't the same as "the version line," found on the very next re-run:** with bug 3 fixed, the summary printed for real — and containerlab's line showed raw ASCII-art banner glyphs instead of `version: 0.79.0`, because containerlab's banner *is* several non-empty lines, so "first non-empty" picked banner art. Fixed to prefer the first non-empty line containing the word "version" (case-insensitive), falling back to the old behavior if no line matches — verified against all 5 tools' actual output shapes (Docker, containerlab, gnmic, rsync, Cilium CLI) plus the empty-output edge case with a standalone Jinja test script before pushing.
+
+**Also fixed in doc 01 this entry, from direct user feedback (not a bug, a doc gap):** the SSH-key-generation-and-GitHub-registration step was buried as an afterthought under section 2's Configuration, with no troubleshooting at all. Rewritten as its own explicit numbered step (generate → paste into GitHub with exact navigation → verify with `ssh -T git@github.com`), plus 4 new Troubleshooting entries: key file missing (task is conditional on it not already existing), `Permission denied (publickey)` from its 3 real distinct causes (never actually saved on GitHub, private key pasted by mistake instead of `.pub`, truncated copy/paste), and the outbound-port-22-blocked hang with the port-443 workaround.
+
+**Verified — real, clean end state, not assumed:**
+```
+Docker: OK — Docker version 27.5.1, build 9f9e405
+containerlab: OK — version: 0.79.0
+gnmic: OK — version : 0.49.0
+rsync: OK — rsync  version 3.2.7  protocol version 32
+Cilium CLI: OK — cilium-cli: v0.20.0 compiled with go1.27.0 on linux/amd64
+```
+`ok=13 changed=0 failed=0 skipped=11` — a genuinely clean, idempotent re-run. This is the first time this playbook has been proven correct end to end, including the first-time-install branches (Docker CE/containerlab script, gnmic script, Cilium CLI download) that entry 67's already-bootstrapped run never exercised — item 41's actual purpose, working exactly as intended.
+
+**Not yet done:** k3s + Cilium + BGP peering not yet rebuilt from scratch (only up through component #1's Ansible/Docker/Containerlab/gnmic layer so far); item 41 stays open until the full section 7 Test table passes on this rebuilt environment.
+
+**Open questions:** none blocking.
+
+---
+
 ### 2026-09-21 (72) — Item 41 in progress: doc 01 rewritten (tool-organized) for the from-scratch rebuild test, one real playbook bug found and fixed
 
 **Focus:** item 41 (11→39→44→40→**41**→42→43) — prove the setup docs are actually complete by rebuilding component #1 from a genuinely torn-down state, following only `docs/setup/01-network-lab-environment.md` rather than remembered steps. Full host-tool teardown (everything, including Docker/containerlab/k3s/Cilium/terraform, distro kept) already completed and verified live in the prior session; this entry covers the doc rewrite that came before resuming the actual reinstall, plus the first real bug the reinstall surfaced.

@@ -136,27 +136,45 @@ ansible --version
 ```
 
 ### Configuration
-Sync first — `~/netmind-lab` only picks up edits made on the
-Windows-side clone (including fixes to the playbook itself) after a
-sync, never automatically:
+
+**Step 1 — sync, then run the playbook.** `~/netmind-lab` only picks
+up edits made on the Windows-side clone (including fixes to the
+playbook itself) after a sync, never automatically:
 ```bash
 bash ~/netmind-lab/scripts/sync-to-lab.sh
 cd ~/netmind-lab/provisioning/ansible
 ansible-playbook bootstrap-lab-host.yml -e "git_email=you@example.com"
 ```
-Also generates a personal SSH key. Register it with GitHub manually
-(human step, can't be automated) — needed for push access, not for
-the read-only clone in section 1:
-```bash
-cat ~/.ssh/id_ed25519.pub   # paste into GitHub -> Settings -> SSH and GPG keys
-ssh -T git@github.com       # should greet you by username once registered
-```
+
+**Step 2 — register the generated SSH key with GitHub.** The playbook
+generates a personal `id_ed25519` key but can't register it — that
+needs a human logged into GitHub. This is for **push** access; the
+read-only clone in section 1 already worked without it.
+
+1. Print the **public** key and copy it:
+   ```bash
+   cat ~/.ssh/id_ed25519.pub
+   ```
+2. In a browser: GitHub → your profile photo → **Settings** → **SSH and
+   GPG keys** (left sidebar) → **New SSH key**. Paste the *entire*
+   output from step 1 (starts with `ssh-ed25519`, ends with the email
+   you passed as `git_email`) into the "Key" field. Title can be
+   anything (e.g. `Containerlab WSL2 distro`).
+3. Confirm it from the shell:
+   ```bash
+   ssh -T git@github.com
+   ```
+   First connection only: you'll be asked `Are you sure you want to
+   continue connecting (yes/no)?` — type `yes`. A working setup then
+   replies `Hi <your-username>! You've successfully authenticated...`.
 
 ### Test
 The playbook prints an end-state summary for every tool it manages
 (`Docker: OK — ...`, `containerlab: OK — ...`, etc.) — re-run it any
 time to re-check, it's idempotent and safe on an already-bootstrapped
-host.
+host. Separately, `ssh -T git@github.com` greeting you by username
+(Configuration step 2.3) is the test that push access specifically
+works.
 
 ### Troubleshooting notes
 - Playbook not found / `ansible-playbook: command not found` → Setup
@@ -168,6 +186,36 @@ host.
   into the native copy first — `~/netmind-lab` is a one-way push
   target, not a live mount (see section 1). Run
   `bash ~/netmind-lab/scripts/sync-to-lab.sh`, then re-run.
+- **`cat ~/.ssh/id_ed25519.pub` says "No such file or directory":** the
+  playbook's key-generation task is conditional — it only runs if that
+  file doesn't already exist (`when: not ssh_key_check.stat.exists`).
+  Either the playbook hasn't been run yet (Step 1), or a key already
+  exists under a different name/path — check `ls ~/.ssh/` and use
+  whichever `.pub` file is there instead.
+- **`ssh -T git@github.com` fails with `Permission denied
+  (publickey)`:** almost always one of —
+  - The key from step 1 was never actually saved on GitHub (page didn't
+    submit, wrong account, etc.) — go back to Configuration step 2.2
+    and confirm it now appears under Settings → SSH and GPG keys.
+  - The **private** key (`id_ed25519`, no `.pub`) got pasted into
+    GitHub by mistake instead of the public one — GitHub silently
+    rejects a private key paste; re-copy `id_ed25519.pub` specifically.
+  - Copy/paste truncated the key (missed the trailing email comment) or
+    added a line break — GitHub needs the whole single-line string
+    intact. Re-run `cat ~/.ssh/id_ed25519.pub` and copy the full output
+    again.
+- **`ssh -T git@github.com` hangs or times out** (no "Permission
+  denied," just nothing): outbound port 22 is blocked on this network
+  (common on corporate/hotel Wi-Fi) — GitHub supports the same auth
+  over port 443 as a workaround:
+  ```bash
+  cat <<'EOF' >> ~/.ssh/config
+  Host github.com
+    Hostname ssh.github.com
+    Port 443
+  EOF
+  ssh -T git@github.com   # retry
+  ```
 - Out of scope for this playbook (documented, not a bug): installing
   k3s/Cilium themselves, the Windows-side steps in section 0, and
   registering the SSH key with GitHub — see `provisioning/ansible/README.md`.
