@@ -73,7 +73,7 @@ Each phase gets its own ADR-style write-up under `docs/journal/` once real work 
 
 ## 🛠 Getting Started
 
-The full pipeline is built and live-verified, but first-time setup docs currently only cover the network lab (`docs/setup/01-network-lab-environment.md`) and the diagnosis assistant (`docs/setup/07-diagnosis-assistant.md`) in step-by-step form — the rest of the components' setup is covered inside their own `README.md` under `intelligence/`, `telemetry/`, `metrics/`, and `grafana/`, plus consolidated testing steps in `docs/testing/TESTING.md`. Filling in the remaining per-component setup docs is a tracked, in-progress gap — see `docs/roadmap/BACKLOG.md`.
+Start at **[`docs/setup/README.md`](docs/setup/README.md)** — the canonical entry point for standing this up from a bare machine, with all 11 components' setup docs in build order (`01-network-lab-environment.md` through `11-ci-cd-and-helm.md`), each one self-contained with its own Setup/Configuration/Test/Troubleshooting Notes(/Teardown for #1). Consolidated testing steps across every component: `docs/testing/TESTING.md`.
 
 ## 📄 License
 
