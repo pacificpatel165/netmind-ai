@@ -64,24 +64,34 @@ roadmap that isn't just wiring an existing tool together.
 `out_error_packets`, `link_transitions`, &hellip;) &mdash; see
 `WATCHED_LEAVES` in `detector.py` for the full list.
 
-## Building the image (required before first deploy)
+## Building the image
 
 Unlike `gnmic`, `prometheus`, and `grafana`, there's no public image
-to pull for this one &mdash; it has to be built locally once:
+to pull for this one &mdash; it's built by CI on every push to `main`
+that touches this directory (`.github/workflows/anomaly-detector-ci.yml`,
+see `docs/setup/11-ci-cd-and-helm.md`), pushed to `ghcr.io` tagged with
+the commit SHA, and deployed by Helm automatically. That's the real
+path; nothing to build by hand for it.
 
-```bash
-cd ~/netmind-lab/intelligence/anomaly-detection
-docker build -t netmind-anomaly-detector:latest .
-```
-
-Do this from the native-fs copy (`~/netmind-lab/...`), same DrvFs
-reason as everything else in this lab &mdash; run
-`scripts/sync-to-lab.sh` first if you haven't already this session.
-Rebuild any time `detector.py` or `requirements.txt` changes; `clab
-deploy` won't pick up code changes on its own since the image is
-tagged `:latest` locally, not re-pulled.
+A local build is still useful for testing the chart itself before
+pushing, or before CI/the runner exist &mdash; see
+`docs/setup/05-anomaly-detection.md` §2 for that manual
+build-and-import flow (it imports into k3s's own containerd, not
+containerlab's Docker network, so a plain `docker build` alone isn't
+enough there either).
 
 ## Running it
+
+**⚠️ Moved off containerlab onto k3s, 2026-09-20 (`BACKLOG.md` item
+44) — `clab deploy` no longer deploys this component at all.**
+`netmind-2node.clab.yml` has no `anomaly-detector` node anymore (just
+a comment explaining the move); the section below is now stale for
+that reason and kept only as history. The real running/deploying/
+verifying instructions live in `docs/setup/05-anomaly-detection.md`
+and `charts/anomaly-detector/README.md` — start there, not here.
+
+<details>
+<summary>Old containerlab-based flow (pre-2026-09-20, kept for history only)</summary>
 
 ```bash
 bash /mnt/c/MyWorkSpace/AI-Projects/NetMind-AI/scripts/sync-to-lab.sh
@@ -91,20 +101,20 @@ cd ~/netmind-lab/lab/topologies
 sudo clab deploy -t netmind-2node.clab.yml
 ```
 
-## Verifying it
-
 ```bash
 curl -s http://localhost:9805/metrics | grep netmind_anomaly
 ```
 
-Should show `netmind_anomaly_score`/`_detected`/`_baseline_mean`/
-`_baseline_stddev` series for every interface/stat combination once
-the first evaluation cycle completes (`EVAL_INTERVAL_SECONDS`, default
-30s, after container start). Everything should read `z &asymp; 0` /
-`detected = 0` on an idle lab link &mdash; that's the expected healthy
-state, not a sign nothing is working. The Grafana "Anomaly detection"
-row (see `grafana/dashboards/netmind-overview.json`) shows the same
-data without needing `curl`.
+</details>
+
+## Verifying it
+
+See `docs/setup/05-anomaly-detection.md` §3 for the current commands
+(`kubectl rollout status`, then `curl http://localhost:30805/metrics`
+— port `30805`, the chart's `NodePort`, not the old `9805` above) and
+`charts/anomaly-detector/README.md` for the full reasoning behind the
+`NodePort` design and the two cross-network paths that had to be
+verified live before this chart could exist.
 
 That's the exit criterion for component #5 stage 1: real z-scores
 computed against real rolling baselines, visible in both Prometheus
