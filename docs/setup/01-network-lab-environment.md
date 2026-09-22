@@ -384,12 +384,21 @@ No default CNI — Cilium replaces it (see section 7). `traefik`/
 `servicelb` disabled, not needed for this lab.
 
 ### Configuration
-Re-run the Ansible playbook — it detects k3s now exists and wires up a
-normal-user kubeconfig:
+Wires up a normal-user kubeconfig so `kubectl` can reach k3s. **Run
+exactly one of the two options below, not both** — they do the same
+thing:
+
+**Option A (recommended) — re-run the Ansible playbook.** It detects
+k3s now exists and wires the kubeconfig automatically:
 ```bash
 ansible-playbook ~/netmind-lab/provisioning/ansible/bootstrap-lab-host.yml -e "git_email=you@example.com"
 ```
-Manual equivalent:
+Note: this only adds `export KUBECONFIG=~/.kube/config` to
+`~/.bashrc` for *future* shells — your current shell still needs
+`export KUBECONFIG=~/.kube/config` run once (or open a new terminal)
+before `kubectl` picks it up.
+
+**Option B — do it manually, without Ansible:**
 ```bash
 mkdir -p ~/.kube
 sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
@@ -404,14 +413,45 @@ kubectl get nodes   # node listed, NotReady is expected here (no CNI yet -- see 
 ```
 
 ### Troubleshooting notes
-None specific to k3s install itself — `NotReady` at this stage is
-correct, not a problem (section 7 resolves it).
+- **Ran `kubectl get nodes` (Test) right after Setup, skipped
+  Configuration:** Setup only installs k3s — it doesn't wire up
+  `~/.kube/config`. `kubectl` with no kubeconfig set up at all
+  typically fails with a connection-refused/localhost:8080 error, not
+  the x509 error below — if you're seeing that instead, see the next
+  entry.
+- **`kubectl get nodes` fails with `tls: failed to verify certificate:
+  x509: certificate signed by unknown authority`, but the address it's
+  hitting (`https://127.0.0.1:6443`) is correct:** a **stale
+  `~/.kube/config` from a previous k3s install** — `k3s-uninstall.sh`
+  (section 6 Teardown) removes `/etc/rancher/k3s` but never touches
+  `~/.kube/config`, so an old copy with the *previous* install's CA
+  certificate can survive a full teardown/reinstall untouched. Confirm
+  with `ls -la ~/.kube/config /etc/rancher/k3s/k3s.yaml` — if
+  `~/.kube/config`'s timestamp predates today's reinstall, that's it.
+  Fix: re-run Configuration above (either path correctly overwrites
+  it — the Ansible `copy` task compares content, not just whether the
+  file exists, so it refreshes a stale file exactly like a missing
+  one).
+- **Ran Configuration via Ansible, but `kubectl` in *this* shell still
+  fails/uses the old config:** Ansible's kubeconfig wiring only
+  appends the `export KUBECONFIG=...` line to `~/.bashrc` for *future*
+  shells — it doesn't change your *already-open* shell's environment.
+  Either open a new terminal, or run `export KUBECONFIG=~/.kube/config`
+  once in the current one (the manual path above already includes
+  this for exactly this reason).
 
 ### Teardown
 ```bash
 sudo /usr/local/bin/k3s-uninstall.sh
+rm -f ~/.kube/config   # k3s-uninstall.sh does NOT remove this -- see note below
 kubectl get nodes   # expected to fail now -- no cluster to connect to
 ```
+- **`k3s-uninstall.sh` doesn't remove `~/.kube/config`:** it only
+  removes k3s's own files under `/etc/rancher/k3s` and `/var/lib/...`.
+  Leaving the stale copy in place is exactly what causes the x509
+  certificate error documented above on the *next* install — deleting
+  it here (as the command above does) means a future reinstall's
+  Configuration step starts from a clean slate instead of an old CA.
 - **`rm -rf /var/lib/kubelet` inside the uninstall script fails with
   "Device or resource busy":** same class of issue as section 3's
   teardown. Fix:
