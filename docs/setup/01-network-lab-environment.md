@@ -384,21 +384,12 @@ No default CNI — Cilium replaces it (see section 7). `traefik`/
 `servicelb` disabled, not needed for this lab.
 
 ### Configuration
-Wires up a normal-user kubeconfig so `kubectl` can reach k3s. **Run
-exactly one of the two options below, not both** — they do the same
-thing:
-
-**Option A (recommended) — re-run the Ansible playbook.** It detects
-k3s now exists and wires the kubeconfig automatically:
+Re-run the Ansible playbook — it detects k3s now exists and wires up a
+normal-user kubeconfig:
 ```bash
 ansible-playbook ~/netmind-lab/provisioning/ansible/bootstrap-lab-host.yml -e "git_email=you@example.com"
 ```
-Note: this only adds `export KUBECONFIG=~/.kube/config` to
-`~/.bashrc` for *future* shells — your current shell still needs
-`export KUBECONFIG=~/.kube/config` run once (or open a new terminal)
-before `kubectl` picks it up.
-
-**Option B — do it manually, without Ansible:**
+Manual equivalent:
 ```bash
 mkdir -p ~/.kube
 sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
@@ -512,31 +503,34 @@ kubectl -n kube-system rollout restart deployment coredns
 ```bash
 sudo ip addr add 192.168.99.1/30 dev srl1_e1-2
 ```
-Configure `srl1` — drop into its CLI first (🐧 Containerlab distro),
-then everything after that prompt is 📦 `sr_cli`, not the distro shell:
+Still a manual step on every deploy — this is the WSL2 **host**-side
+end of the veth pair containerlab creates for the `srl1:e1-2` ↔
+`host:srl1_e1-2` link (see the topology file's link section), and that
+veth is recreated fresh every deploy, so its address never persists on
+its own. This is a different thing from `srl1`'s own config below.
+
+`srl1`'s side — the `e1-2` interface/subinterface, its IP, the
+`network-instance` binding, and the full eBGP peering config — is
+**not** a manual `sr_cli` step anymore. It's baked into
+`lab/configs/srl1-bgp.cli` and wired into `srl1`'s node definition in
+`netmind-2node.clab.yml` via `startup-config:`, so containerlab applies
+and commits it itself the moment `srl1` boots — on *every* deploy,
+including a full `clab destroy --cleanup`. **Fixed 2026-09-22
+(`docs/roadmap/BACKLOG.md` item 38, closed)** — this used to be a
+`sr_cli` block re-typed by hand after every redeploy, and the config
+it built silently evaporated the moment anything (including an
+unrelated doc like `03-metrics-store.md`) ran `clab destroy` against
+this topology. Nothing to type here now; `lab/configs/srl1-bgp.cli` is
+the source of truth if you ever need to change this peering (edit that
+file, not the running config, so the change survives the next
+redeploy too). To inspect what actually landed, drop into `srl1`'s CLI
+read-only:
 ```bash
 docker exec -it clab-netmind-2node-srl1 sr_cli
 ```
 ```
-enter candidate
-set / interface ethernet-1/2 admin-state enable
-set / interface ethernet-1/2 subinterface 0 admin-state enable
-set / interface ethernet-1/2 subinterface 0 ipv4 admin-state enable
-set / interface ethernet-1/2 subinterface 0 ipv4 address 192.168.99.2/30
-set / network-instance default interface ethernet-1/2.0
-set / network-instance default protocols bgp autonomous-system 65001
-set / network-instance default protocols bgp router-id 192.168.99.2
-set / network-instance default protocols bgp afi-safi ipv4-unicast admin-state enable
-set / network-instance default protocols bgp group ebgp-peers peer-as 65002
-set / network-instance default protocols bgp group ebgp-peers admin-state enable
-set / network-instance default protocols bgp group ebgp-peers afi-safi ipv4-unicast admin-state enable
-set / network-instance default protocols bgp neighbor 192.168.99.1 peer-group ebgp-peers
-set / network-instance default protocols bgp ebgp-default-policy import-reject-all false
-commit stay
+show network-instance default protocols bgp neighbor
 ```
-This is wiped on every `clab destroy`/`clab deploy` — re-run it after
-every lab redeploy (`docs/roadmap/BACKLOG.md` item 38 tracks
-automating this).
 
 **4. Apply the Cilium-side BGP peering config:**
 ```bash
@@ -587,16 +581,26 @@ and is BGP-peered.
   CRDs applied before Cilium ever starts).
 - **BGP session `established` but the route isn't `u*>` (used/valid):**
   SR Linux's default eBGP import policy silently discards received
-  routes from the RIB even though they're accepted onto the wire — easy
-  to miss `ebgp-default-policy import-reject-all false` in the `sr_cli`
-  block above; it's the line most likely to get skipped if typing this
-  config by hand instead of pasting it.
+  routes from the RIB even though they're accepted onto the wire —
+  `lab/configs/srl1-bgp.cli` already sets `ebgp-default-policy
+  import-reject-all false` to cover this, so this shouldn't recur now
+  that config is baked in; if it does, that's the line to check first
+  (it was previously the one most likely to get skipped when this was
+  typed by hand).
 - **Subinterface stuck `Down reason: no-ip-config` despite a configured
   address:** IPv4 has its own admin-state switch under the
   subinterface, separate from the subinterface's own admin-state — both
   must be enabled. An address alone also doesn't put the interface in
   any routing table — it must be listed under `network-instance default
-  interface <name>.<index>`. Both are in the `sr_cli` block above.
+  interface <name>.<index>`. Both are set in `lab/configs/srl1-bgp.cli`.
+- **Ran a fresh `clab deploy` and the BGP session isn't up at all, no
+  errors anywhere:** check `docker exec -it clab-netmind-2node-srl1
+  sr_cli` → `show network-instance default protocols bgp neighbor` —
+  if it shows nothing configured, the `startup-config:` key on `srl1`
+  in `netmind-2node.clab.yml` either got removed or the path to
+  `lab/configs/srl1-bgp.cli` is wrong/missing after a sync. Confirm the
+  file exists at that path on the native `~/netmind-lab` copy (not just
+  the Windows-side source) and re-sync if not.
 
 ### Teardown
 Cilium runs as pods inside k3s — it's removed automatically by section
@@ -606,6 +610,7 @@ address need separate cleanup:
 sudo rm -f /usr/local/bin/cilium
 sudo ip addr del 192.168.99.1/30 dev srl1_e1-2 2>/dev/null
 ```
-The `srl1`-side interface/BGP config needs no explicit teardown — per
-the "known gap" note in Configuration step 3, it's wiped automatically
-by section 4's `clab destroy`.
+The `srl1`-side interface/BGP config needs no explicit teardown — it's
+wiped by section 4's `clab destroy` same as everything else in the lab,
+and comes back automatically from `lab/configs/srl1-bgp.cli` the next
+time `srl1` deploys, no re-typing required.

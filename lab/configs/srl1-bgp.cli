@@ -1,0 +1,34 @@
+# srl1 startup-config: e1-2 (K8s/Cilium underlay attachment) + eBGP peering.
+#
+# This used to be a manual `sr_cli` block re-typed by hand after every
+# `clab destroy` (docs/setup/01-network-lab-environment.md §7,
+# BACKLOG.md item 38) -- srl1 has no startup-config declared in
+# lab/topologies/netmind-2node.clab.yml, so nothing applied live to it
+# survived a redeploy. Converting it to a real startup-config, wired in
+# via that node's `startup-config:` key, makes this config part of the
+# container's first boot instead of a step a human has to remember and
+# re-run. Verified against containerlab's own SR Linux kind docs
+# (https://containerlab.dev/manual/kinds/srl/) before writing this:
+# CLI-format startup-config is plain `set /...` lines, no `enter
+# candidate` / `commit stay` wrapper -- containerlab applies and commits
+# it on boot itself.
+#
+# Peers with Cilium (ASN 65002) over the reserved e1-2 link -- see
+# docs/setup/01-network-lab-environment.md §7 for the Cilium-side half
+# of this (the host veth address, the CRDs, `k8s/cilium-bgp-peering.yaml`),
+# which still needs applying after Cilium/k3s come up, since that part
+# lives in Kubernetes, not on this node.
+
+set / interface ethernet-1/2 admin-state enable
+set / interface ethernet-1/2 subinterface 0 admin-state enable
+set / interface ethernet-1/2 subinterface 0 ipv4 admin-state enable
+set / interface ethernet-1/2 subinterface 0 ipv4 address 192.168.99.2/30
+set / network-instance default interface ethernet-1/2.0
+set / network-instance default protocols bgp autonomous-system 65001
+set / network-instance default protocols bgp router-id 192.168.99.2
+set / network-instance default protocols bgp afi-safi ipv4-unicast admin-state enable
+set / network-instance default protocols bgp group ebgp-peers peer-as 65002
+set / network-instance default protocols bgp group ebgp-peers admin-state enable
+set / network-instance default protocols bgp group ebgp-peers afi-safi ipv4-unicast admin-state enable
+set / network-instance default protocols bgp neighbor 192.168.99.1 peer-group ebgp-peers
+set / network-instance default protocols bgp ebgp-default-policy import-reject-all false

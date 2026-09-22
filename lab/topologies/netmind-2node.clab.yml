@@ -51,6 +51,11 @@ topology:
     srl1:
       kind: srl
       mgmt-ipv4: 172.100.100.11
+      # e1-2 (K8s/Cilium underlay attach) + eBGP peering, baked in as a
+      # real startup-config instead of a manual `sr_cli` step re-typed
+      # after every redeploy -- see ../configs/srl1-bgp.cli for the
+      # full reasoning (BACKLOG.md item 38, closed 2026-09-22).
+      startup-config: ../configs/srl1-bgp.cli
     srl2:
       kind: srl
       mgmt-ipv4: 172.100.100.12
