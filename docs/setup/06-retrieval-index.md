@@ -45,8 +45,10 @@ the other to match.
 ## 4. Ingest the docs
 
 ```bash
+mkdir -p ~/netmind-lab/intelligence/retrieval-index/.cache
 docker run --rm --network netmind-mgmt \
   -v ~/netmind-lab:/repo:ro \
+  -v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma \
   netmind-retrieval-tools:latest python ingest.py
 ```
 
@@ -55,10 +57,20 @@ content — no image rebuild needed just to re-ingest after docs change,
 only to change `ingest.py`/`query.py` themselves. Idempotent — safe to
 re-run any time.
 
+The second `-v` matters: `--rm` gives every run a fresh container
+filesystem, and Chroma's default embedding function downloads a
+~79MB ONNX model on first use — without a persistent mount there, that
+download repeats on *every* `docker run`, `ingest.py` and `query.py`
+alike (confirmed live 2026-09-22, both re-downloaded it in the same
+session). `scripts/sync-to-lab.sh` excludes this path from its
+delete-sync so it survives across syncs too. Full detail:
+`intelligence/retrieval-index/README.md`.
+
 ## 5. Verify
 
 ```bash
 docker run --rm --network netmind-mgmt \
+  -v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma \
   netmind-retrieval-tools:latest python query.py "why was Kafka skipped for the metrics store?"
 ```
 

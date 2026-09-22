@@ -33,6 +33,18 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-22 (78) — component #6's ONNX embedding model was re-downloading on every `docker run` — fixed with a persistent, sync-excluded cache mount
+
+**Focus:** user noticed the ~79MB ONNX embedding-model download (`all-MiniLM-L6-v2/onnx.tar.gz`) happening twice in one live test session — once during `ingest.py`, again during `query.py` — and asked why, since only one real index build happened (`Ingested 608 chunks from 23 documents` printed once, not twice).
+
+**Root cause, confirmed against the actual code, not guessed:** `ingest.py` and `query.py` both instantiate Chroma's `embedding_functions.DefaultEmbeddingFunction()`, which downloads its ONNX model into `/root/.cache/chroma/onnx_models/` on first use if it isn't already cached there. Both scripts are run via `docker run --rm --network netmind-mgmt ...` with no volume for that cache path — `--rm` means every invocation starts from a completely fresh container filesystem, so the download that just happened is thrown away the moment the container exits, and the next `docker run` (whether it's `query.py` right after, or `ingest.py` again next session) repeats it from scratch. Not a bug in the index build itself — the index only built once, correctly — just a missing cache mount costing ~75-120s of redundant download on every single invocation.
+
+**Fix:** added a second bind mount (`-v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma`) to every `docker run` command for this component, in both `intelligence/retrieval-index/README.md` and `docs/setup/06-retrieval-index.md`. Since that cache directory only exists on the native-fs copy (never on the Windows-side source), added `--exclude='intelligence/retrieval-index/.cache/'` to `scripts/sync-to-lab.sh`'s delete-sync — same established pattern this script already uses for every component's `.venv/` and the security-gate's audit log, not a new mechanism.
+
+**Not yet checked:** whether component #7 (diagnosis assistant) hits the same class of issue — if it also embeds queries against Chroma the same way, it likely re-downloads the same model on every run for the same reason. Not investigated this entry; worth a quick check whenever doc 07 gets its live rebuild-test pass.
+
+---
+
 ### 2026-09-22 (77) — doc 05 (anomaly detection) and its component README both stale since item 44's k3s migration — fixed after hitting the empty-`curl` symptom live
 
 **Focus:** user tested component #5 live, following doc 05 exactly (`docker build` → `sync-to-lab.sh` → `clab deploy` → `curl localhost:9805/metrics | grep netmind_anomaly`) and got nothing back — empty output, no error. `clab deploy`'s own summary confirmed only 6 containers (`chroma`, `gnmic`, `grafana`, `prometheus`, `srl1`, `srl2`) — no `anomaly-detector` node at all.

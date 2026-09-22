@@ -42,7 +42,14 @@ mkdir -p "$REPO_NATIVE"
 # should even be committed to git is still an open question.
 # --exclude on intelligence/config-push-executor/.venv/ is the same
 # class of fix again, component #10's own venv.
-rsync -a --delete --exclude='.git' --exclude='lab/topologies/clab-netmind-2node/' --exclude='intelligence/diagnosis-assistant/.venv/' --exclude='intelligence/remediation-proposal/.venv/' --exclude='intelligence/security-gate/.venv/' --exclude='intelligence/security-gate/audit_log.jsonl' --exclude='intelligence/config-push-executor/.venv/' "$REPO_WIN/" "$REPO_NATIVE/"
+# --exclude on intelligence/retrieval-index/.cache/ is the same class
+# of fix again: component #6's ingest.py/query.py both download a
+# ~79MB ONNX embedding model (Chroma's DefaultEmbeddingFunction) into
+# whatever cache dir is mounted at container run time -- without a
+# persistent native-fs cache dir excluded here the same way, every
+# `docker run --rm` (and every sync before one) re-downloads it from
+# scratch, confirmed live 2026-09-22 (PROGRESS_LOG.md).
+rsync -a --delete --exclude='.git' --exclude='lab/topologies/clab-netmind-2node/' --exclude='intelligence/diagnosis-assistant/.venv/' --exclude='intelligence/remediation-proposal/.venv/' --exclude='intelligence/security-gate/.venv/' --exclude='intelligence/security-gate/audit_log.jsonl' --exclude='intelligence/config-push-executor/.venv/' --exclude='intelligence/retrieval-index/.cache/' "$REPO_WIN/" "$REPO_NATIVE/"
 
 echo "Synced $REPO_WIN -> $REPO_NATIVE"
 echo "Deploy from: $REPO_NATIVE/lab/topologies/"

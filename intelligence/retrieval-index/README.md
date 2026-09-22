@@ -77,15 +77,30 @@ read-only so it always reads current content, no rebuild needed just
 to re-ingest):
 
 ```bash
+mkdir -p ~/netmind-lab/intelligence/retrieval-index/.cache
 docker run --rm --network netmind-mgmt \
   -v ~/netmind-lab:/repo:ro \
+  -v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma \
   netmind-retrieval-tools:latest python ingest.py
 ```
+
+**Why the second `-v`:** `--rm` means every run starts from a
+completely fresh container filesystem, and Chroma's
+`DefaultEmbeddingFunction` downloads a ~79MB ONNX model
+(`all-MiniLM-L6-v2`) into `/root/.cache/chroma` the first time it's
+used — with nothing mounted there, that download repeats on *every*
+single run, `ingest.py` and `query.py` alike (confirmed live
+2026-09-22: both downloaded it independently in the same session,
+~75-120s wasted each time). Mounting a persistent native-fs directory
+there means it downloads once and every run after that reuses it —
+`scripts/sync-to-lab.sh` excludes this path from its delete-sync for
+the same reason it already excludes each component's `.venv/`.
 
 ## Verifying it
 
 ```bash
 docker run --rm --network netmind-mgmt \
+  -v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma \
   netmind-retrieval-tools:latest python query.py "why was Kafka skipped for the metrics store?"
 ```
 
