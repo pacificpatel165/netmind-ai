@@ -614,3 +614,51 @@ The `srl1`-side interface/BGP config needs no explicit teardown — it's
 wiped by section 4's `clab destroy` same as everything else in the lab,
 and comes back automatically from `lab/configs/srl1-bgp.cli` the next
 time `srl1` deploys, no re-typing required.
+
+---
+
+## 8. `netmind-proof-app` (real workload + basic hardening) — 🐧 Containerlab distro
+
+*Section 6's `kubectl get nodes` and section 7's `cilium connectivity
+test` only prove the platform itself works — neither deploys an actual
+application. This closes that gap: a real 2-replica Flask app, proving
+Service load-balancing through Cilium's eBPF datapath, then hardened
+against real `trivy k8s`/`kube-bench` findings (`BACKLOG.md` item 39).*
+
+### Setup
+No registry — build locally, import straight into k3s's containerd:
+```bash
+cd ~/netmind-lab/k8s/proof-app
+docker build -t netmind-proof-app:latest .
+docker save netmind-proof-app:latest | sudo k3s ctr images import -
+kubectl apply -f deployment.yaml -f service.yaml -f network-policy.yaml
+```
+`deployment.yaml` already includes the hardening found live (item 39):
+non-root `securityContext`, dropped capabilities, read-only root
+filesystem, resource requests/limits. `network-policy.yaml` is a
+`CiliumNetworkPolicy` restricting ingress to same-namespace traffic on
+8080/TCP only — nothing extra to configure.
+
+### Test
+```bash
+kubectl get pods -l app=netmind-proof-app -o wide   # 2/2 Running, distinct pod IPs
+kubectl get svc netmind-proof-app                     # note the ClusterIP
+kubectl run curl-test --image=curlimages/curl --rm -it --restart=Never -- \
+  sh -c 'for i in 1 2 3 4; do curl -s http://netmind-proof-app/info; echo; done'
+```
+Real proof, not just "pods say Running": the 4 `/info` responses
+should show at least two distinct `pod` values — the Service actually
+load-balancing across both replicas through Cilium's datapath.
+
+### Troubleshooting notes
+- **`kubectl apply -f network-policy.yaml` errors on an unknown
+  kind/CRD.** `CiliumNetworkPolicy` needs Cilium already installed and
+  its CRDs registered — confirm section 7 is done first
+  (`kubectl get crds | grep cilium`).
+
+### Teardown
+```bash
+kubectl delete -f deployment.yaml -f service.yaml -f network-policy.yaml
+```
+Removed automatically anyway by section 6's `k3s-uninstall.sh` if
+tearing down the whole cluster.

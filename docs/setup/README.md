@@ -33,6 +33,14 @@ in place; #8→9→10 is a strict chain (each one's input is the previous
 one's output); #11 is a later, optional deployment-path upgrade for
 #5, not required to have the core pipeline working end to end.
 
+## Not part of NetMind itself
+
+| Doc | What it stands up | Depends on |
+|---|---|---|
+| [`12-aws-networking.md`](12-aws-networking.md) | LocalStack + Terraform — a 2-tier AWS VPC, run against a simulated AWS API, not the SR Linix lab | 1 (Docker CE only) |
+
+A separate exercise (`BACKLOG.md` item 29) closing the public-cloud-networking resume gap — unrelated to the detect→diagnose→propose→approve→execute pipeline above, included here because it shares this repo, this WSL2 distro, and the same setup-doc convention.
+
 ## After all 11
 
 - **Consolidated test steps** (all components, one place): `docs/testing/TESTING.md`. Automated tests: `scripts/run-all-tests.sh`.

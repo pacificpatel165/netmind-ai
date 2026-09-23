@@ -33,6 +33,34 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-23 (89) — Kafka confirmed not missing; `BACKLOG.md`'s own "Installation index" was the real blind spot, and it was badly stale
+
+**Focus:** direct, frustrated user pushback — asked twice now (LocalStack, then this) to find missing things, and reacted to being told about gaps one at a time instead of getting one real, complete sweep. Also renewed the standing complaint about doc length/format.
+
+**Kafka — checked, confirmed NOT missing:** grepped every Kafka mention across `PROGRESS_LOG.md`. It was a real, named, explicit deferral from day one (`BACKLOG.md` item 1, 2026-09-10) — direct scrape chosen over a Kafka buffer deliberately, "revisit only if a second consumer of the same stream shows up." Never built, so there's nothing to document as missing from setup docs; it's correctly tracked as Open/deferred, not silently dropped. Different category from LocalStack/proof-app, which WERE built and verified live but undocumented.
+
+**Real finding — this project already had a tool for exactly this check, and it had rotted:** `BACKLOG.md`'s own "Installation index" section (built 2026-09-10, log (12), explicit purpose: "so rebuilding the environment never means re-reading every session log") stopped being updated after roughly 2026-09-17 — it had zero rows for components #8–#12, Kubernetes, Cilium, AWS networking, `netmind-proof-app`, or CI/Helm, and its existing rows pointed at doc 01 section numbers (§8 gnmic, §9 rsync, §10 SSH key) that stopped being correct once doc 01 was reorganized into its current tool-based §0–§8 structure (logs 72–74) — confirmed by reading doc 01's actual current headings against every row.
+
+**Fix, one pass, not piecemeal:** rebuilt the entire Installation index table from scratch against what's actually in the repo right now — every doc 01 section (§0–§8, including today's new proof-app §8), every containerized component, every host-level Python component (#7–#10), doc 11 (Helm/runner), and doc 12 (LocalStack, just added). Cut the old table's verbose Notes column entirely — three columns now (Installed / Where / Steps live in), no prose, since the doc pointer is the only thing this table needs to do.
+
+**Answering the process complaint directly:** going forward, "does X have real content but no setup doc" gets checked against this index and a repo-wide README sweep together, in the same pass as any other doc-gap work — not deferred to whenever the user happens to remember a missing piece by name.
+
+---
+
+### 2026-09-23 (88) — a whole component was missing from `docs/setup/` entirely: AWS networking on LocalStack
+
+**Focus:** user noticed `docs/setup/` never mentions LocalStack/`awslocal` at all — real, and a genuinely different class of gap than anything found so far this rebuild-test pass (those were all missing steps or stale content inside an existing doc; this was a whole real, closed, git-tracked component with no setup doc at all).
+
+**Confirmed real, not assumed:** `cloud/aws-networking/` exists, is fully built (Terraform VPC/subnets/IGW/route-tables/security-groups against LocalStack), and is closed per `BACKLOG.md` item 29 (log 56, 57) — live-verified 2026-09-18, `awslocal describe-*` output checked independently of `terraform apply`'s own claims. It even has its own well-organized `README.md` with setup/run/verify/teardown sections. But `docs/setup/README.md`'s build-order table, the canonical entry point for standing up this repo from a bare machine, never listed it — someone doing a from-scratch rebuild using only the numbered `docs/setup/*.md` convention would never learn this component exists, despite item 41's own scope explicitly naming "delete the LocalStack container" as part of what gets torn down and rebuilt.
+
+**Fix:** wrote `docs/setup/12-aws-networking.md` following the same convention as every other doc this rebuild pass has been enforcing (Prerequisite, Pre-flight check table, numbered steps with commands only, Troubleshooting notes at the bottom) — content drawn from the existing component README, not invented, including the four real historical corrections already logged there (the `~/.local/bin` PATH gotcha hitting `localstack` then `awslocal` three separate times before being fixed at the root; LocalStack's 2026 Community/Pro merge making the free-account claim stale; the missing `lsb_release` command silently producing a malformed apt source line; `awslocal` being a separate package from `localstack` itself). Added a new "Not part of NetMind itself" section to `docs/setup/README.md`'s build order — deliberately not folded into the main numbered table, since this isn't one of NetMind's 11 components, just a related exercise sharing the same repo and WSL2 distro.
+
+**Did the sweep in the same entry rather than leaving it open:** cross-referenced every component-level `README.md` in the repo (`find . -maxdepth 3 -iname README.md`) against `docs/setup/README.md`'s build-order table. Found a second, real orphan of the exact same shape: `k8s/proof-app/` — a real 2-replica Flask workload, deployed and verified live back on 2026-09-18 (a genuine CoreDNS/WSL2 DNS bug hit and fixed along the way), then hardened on 2026-09-20 against real `trivy k8s`/`kube-bench` findings with a `CiliumNetworkPolicy` added (`BACKLOG.md` item 39, closed) — but doc 01's §6 (Kubernetes) and §7 (Cilium) sections, as currently written, never mention it at all. Confirmed this is a regression, not something that was simply never documented: `PROGRESS_LOG.md`'s own entry from 2026-09-18 explicitly says "Docs swept so the fix isn't lost on a rebuild... and the proof-app," meaning it WAS in doc 01 once — it was dropped somewhere during doc 01's later full rewrite into the tool-organized §0–§7 structure (logs 72–74) and never carried forward. Fixed: added `## 8. netmind-proof-app` to doc 01, in the same Setup/Test/Troubleshooting/Teardown shape as every other section, covering the deploy (image build/import, `kubectl apply`, including the hardening already baked into `deployment.yaml`/`network-policy.yaml`) and the real load-balancing-across-replicas verify command.
+
+No further orphans found in this pass — `charts/anomaly-detector/README.md` and `provisioning/ansible/README.md` are both already referenced contextually from docs 05/11 and doc 01 §2 respectively, not orphaned.
+
+---
+
 ### 2026-09-23 (87) — added the actual `sr_cli` admin-state check command to docs 08/09/10's own Verify sections
 
 **Focus:** user pointed out the real device-state cross-check these Verify sections all talk about ("confirmed against real device state," "not just a trusted reply") never actually gave the command to do it — only doc 10 had it, and even there it was a bare parenthetical (`info interface ethernet-1/1`) with no entry command shown.
