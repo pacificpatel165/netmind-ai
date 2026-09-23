@@ -65,8 +65,26 @@ python propose.py 172.100.100.11 ethernet-1/1
 
 If the interface is already up, it correctly says so and proposes
 nothing — not a bug. To exercise the proposal path, manually disable
-the interface first (`sr_cli` on `srl1`: `enter candidate`, `interface
-ethernet-1/1`, `admin-state disable`, `commit now`), then re-run.
+the interface first:
+
+```bash
+docker exec -it clab-netmind-2node-srl1 sr_cli
+```
+
+Then, inside the interactive prompt, type each line **separately** and
+confirm the prompt updates (to `--{ candidate shared default }--`)
+before typing the next one — pasting all four lines at once into a
+freshly-launched session drops everything but the first:
+
+```
+enter candidate
+interface ethernet-1/1
+admin-state disable
+commit now
+```
+
+`quit` to leave `sr_cli`, then re-run `propose.py`. Re-enable the same
+way afterward — same steps, `admin-state enable` instead of `disable`.
 
 ## 3. Running it — chained through component #7
 
@@ -86,10 +104,18 @@ Both protocols were proven live end-to-end (`PROGRESS_LOG.md` entries
 31–33): a real fault created by hand, `propose.py` detecting it and
 generating a correct JSON-RPC `set` payload / NETCONF `edit-config`+
 `commit` pair, each fired and independently confirmed against real
-device state afterward — not just a trusted "ok" reply. Re-running
-`propose.py` after manually toggling the interface, and confirming its
-output matches what actually changed on the device via `sr_cli`, is
-the same exit criterion for a fresh setup.
+device state afterward — not just a trusted "ok" reply. Cross-check
+the interface's actual admin-state directly on the device, don't just
+trust `propose.py`'s printed output:
+
+```bash
+docker exec -it clab-netmind-2node-srl1 sr_cli
+info interface ethernet-1/1
+```
+
+Re-running `propose.py` after manually toggling the interface, and
+confirming this command's output matches what `propose.py` reported,
+is the same exit criterion for a fresh setup.
 
 Full design detail, the trigger/rationale split, and the two verified
 end-to-end runs: `intelligence/remediation-proposal/README.md`.

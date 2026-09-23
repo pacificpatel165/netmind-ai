@@ -33,6 +33,63 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-23 (87) — added the actual `sr_cli` admin-state check command to docs 08/09/10's own Verify sections
+
+**Focus:** user pointed out the real device-state cross-check these Verify sections all talk about ("confirmed against real device state," "not just a trusted reply") never actually gave the command to do it — only doc 10 had it, and even there it was a bare parenthetical (`info interface ethernet-1/1`) with no entry command shown.
+
+**Fix, all three docs' own `## Verify` sections** (distinct from the Pre-flight check tables touched in logs 82–86): added the explicit two-line command —
+
+```bash
+docker exec -it clab-netmind-2node-srl1 sr_cli
+info interface ethernet-1/1
+```
+
+— to doc 08 §4 (cross-checking `propose.py`'s own claim), doc 09 §3 (cross-checking the "nothing applied" claim for a pre-#10 approval, which previously said "confirmed independently... (`sr_cli`)" with no actual command), and doc 10 §3 (upgraded from a bare parenthetical to the full runnable command). `info interface ethernet-1/1` is the same command already used successfully earlier in this project for exactly this check (PROGRESS_LOG entries ~31–33, 40), not a new invention.
+
+---
+
+### 2026-09-23 (86) — doc 09/10 pre-flight commands moved back into the table itself, prose trimmed
+
+**Focus:** user feedback on log 85 — the command block sitting below the table, with explanatory prose around it, was still more than needed. Preference stated directly: put the commands in the table cell itself, skip the explanation.
+
+**Fix:** doc 09 and doc 10's Pre-flight check tables now have the full command sequence inside the "Verify" cell (`<br>`-separated lines: `sr_cli` entry, `enter candidate`/`interface ethernet-1/1`/`admin-state disable`/`commit now`/`quit`, the actual `diagnose_and_propose.py`/`gate.py` invocation, re-enable) with no surrounding paragraph. Kept the absolute minimum needed to not silently fail — "(one line at a time)" tagged directly on the `enter candidate` line — since that's the one real gotcha (log 84, and the earlier logged incident it came from) that turns this into a confusing partial failure if skipped, not narrative. Everything else explanatory (why a healthy interface proves nothing, why reject-not-approve) was cut.
+
+Net effect across logs 82–86: this table went through four real iterations before landing — cross-reference only → cross-reference plus explanation → inline commands plus explanation → inline commands, terse. Worth remembering as the actual bar for a Pre-flight check table: commands a person can run without reading past them.
+
+---
+
+### 2026-09-23 (85) — doc 09/10 pre-flight checks inlined the full command set instead of pointing elsewhere
+
+**Focus:** direct user pushback on log 84's fix — pointing doc 09/10's pre-flight checks at "see `08-remediation-proposal.md` §2" for the actual commands means someone working through doc 09 has to open a second file mid-check. Small command sets belong inline, not behind a cross-reference.
+
+**Fix:** doc 09 and doc 10's Pre-flight check tables now keep a short row (what's being verified, pointer to "commands below"), followed immediately by the full, self-contained command block — the `docker exec -it clab-netmind-2node-srl1 sr_cli` entry, the one-line-at-a-time `enter candidate`/`interface ethernet-1/1`/`admin-state disable`/`commit now` sequence with the paste-gotcha warning, the actual `diagnose_and_propose.py`/`gate.py` invocation, and the re-enable instruction — all directly in each doc. Doc 08 §2 still has its own copy for its own flow (running `propose.py` standalone); the three copies are now allowed to exist side by side rather than treating repetition itself as the problem to avoid.
+
+**Judgment call worth naming:** logs 82 and 84 optimized for one authoritative copy (DRY, avoid three places the same sequence can go stale); this entry reverses that instinct specifically inside a Pre-flight check, on the reasoning that the point of a pre-flight check is to let someone verify without leaving the doc they're already reading — a cross-reference defeats that even when it avoids duplication. Doc 08 §2 keeps the same commands for its own flow; three copies now exist deliberately, not as an oversight.
+
+---
+
+### 2026-09-23 (84) — doc 08's disable-interface instructions never said how to actually get into `sr_cli`
+
+**Focus:** user caught that log 83's fault-injection instructions (`sr_cli` on `srl1`: `enter candidate`, `interface ethernet-1/1`, `admin-state disable`, `commit now`) assumed you were already sitting inside an `sr_cli` session — the actual entry command was never stated. This was pre-existing in doc 08 itself (not something log 83 introduced), just newly visible once doc 09/10 started pointing at it.
+
+**Fixed with the entry command made explicit, plus a real gotcha already on record but never surfaced here:** `docker exec -it clab-netmind-2node-srl1 sr_cli` to enter, then the four `enter candidate`/`interface ethernet-1/1`/`admin-state disable`/`commit now` lines typed **one at a time**, confirming the prompt updates to `--{ candidate shared default }--` before the next line. That last part isn't new — it's the same paste-before-the-line-editor-is-ready bug already logged earlier this project (the first attempt to disable this exact interface pasted all four lines as one block right after launching `sr_cli`; only the second line registered, the rest silently dropped) — it just was never carried into doc 08's own instructions until now.
+
+**Fix, scoped to avoid tripling the same multi-line block:** doc 08 §2 now has the full, explicit, one-line-at-a-time sequence — the authoritative copy. Doc 09 and doc 10's Pre-flight check rows were shortened to point at `08-remediation-proposal.md` §2 rather than repeating the sequence inline in a table cell, which would have been both unwieldy and one more place for it to go stale.
+
+---
+
+### 2026-09-23 (83) — fixed two Pre-flight checks from log 82 that verified nothing on a healthy interface
+
+**Focus:** user caught a real hole in log 82's new tables — doc 09's Pre-flight check ran `diagnose_and_propose.py` against `ethernet-1/1` and called it "verified" if it completed without error, but doc 08 itself documents that a healthy interface makes that script report "nothing to propose" and exit — the check would pass even if the actual proposal-generation path were silently broken. It never exercises the code that matters.
+
+**Fix, doc 09:** the check now disables a test interface first (`sr_cli`: `enter candidate` → `interface ethernet-1/1` → `admin-state disable` → `commit now`) so there's a real fault to detect, confirms `diagnose_and_propose.py` actually generates a proposal instead of "nothing to propose", then re-enables the interface. Matches the same disable-first pattern doc 08's own Verify section already uses to exercise its proposal path — not a new idea, just correctly applied to the pre-flight check too.
+
+**Same flaw found and fixed in doc 10, unprompted:** its Pre-flight check said `gate.py` should "reach the approval prompt", but `gate.py` wraps `diagnose_and_propose()` — on a healthy interface it never reaches a prompt at all, so the check as written would have failed even when everything was actually fine, the opposite failure mode from doc 09's (false negative vs. false positive) but the same root cause: verifying against an interface with nothing wrong with it. Fixed the same way — disable first, confirm the prompt is reached with a real proposal, reject it (not approve — explicitly scoped so this pre-flight check doesn't also exercise component #10's execution path), then re-enable.
+
+Both pushed. Lesson for any future Pre-flight check on this component chain: a "did it run" check is not the same as "did it detect anything" — the interesting code path only runs when there's actually a fault.
+
+---
+
 ### 2026-09-23 (82) — added a real Pre-flight check section to docs 02–10, per direct user request
 
 **Focus:** user's response to log 81's failure — the doc's prose "Prerequisite: component #1 is deployed" line was never something you could actually check, it was just a claim to trust. Asked for every setup doc to have a pre-validation block: what's actually depended on, the exact command to verify it, and what to do if it's not there.

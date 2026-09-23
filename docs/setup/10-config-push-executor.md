@@ -14,7 +14,7 @@ component isn't run standalone, only through `gate.py`.
 
 | Dependency | Verify | If not |
 |---|---|---|
-| Component #9 working | `cd ~/netmind-lab/intelligence/security-gate && source ../.venv/bin/activate && python gate.py 172.100.100.11 ethernet-1/1` reaches the approval prompt | See `09-security-gate.md` |
+| Component #9 working | `docker exec -it clab-netmind-2node-srl1 sr_cli`<br>`enter candidate` (one line at a time)<br>`interface ethernet-1/1`<br>`admin-state disable`<br>`commit now`<br>`quit`<br>`cd ~/netmind-lab/intelligence/security-gate && source ../.venv/bin/activate && python gate.py 172.100.100.11 ethernet-1/1` — should reach the approval prompt with a real proposal; reject it (blank Enter), don't approve<br>Re-enable the same way (`admin-state enable`) afterward | See `09-security-gate.md` |
 
 ---
 
@@ -54,8 +54,13 @@ cat ~/netmind-lab/intelligence/security-gate/audit_log.jsonl
 Should show a `"event": "decision"` entry followed by a correlated
 `"event": "execution"` entry (same `proposal_hash`) recording whether
 the RPC succeeded and whether the device's real state confirmed it.
-Cross-check against `sr_cli` (`info interface ethernet-1/1`) — the
-actual proof, not just what the audit log claims.
+Cross-check directly on the device — the actual proof, not just what
+the audit log claims:
+
+```bash
+docker exec -it clab-netmind-2node-srl1 sr_cli
+info interface ethernet-1/1
+```
 
 Full design detail, the real ncclient/lxml bug found and fixed on the
 NETCONF path, and the audit-log two-event schema:

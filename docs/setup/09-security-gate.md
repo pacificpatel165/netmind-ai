@@ -15,7 +15,7 @@ stack (lab, Chroma, Prometheus, Ollama).
 
 | Dependency | Verify | If not |
 |---|---|---|
-| Component #8 working end to end | `cd ~/netmind-lab/intelligence/remediation-proposal && source ../.venv/bin/activate && python diagnose_and_propose.py 172.100.100.11 ethernet-1/1` completes without error | See `08-remediation-proposal.md` |
+| Component #8 working end to end | `docker exec -it clab-netmind-2node-srl1 sr_cli`<br>`enter candidate` (one line at a time)<br>`interface ethernet-1/1`<br>`admin-state disable`<br>`commit now`<br>`quit`<br>`cd ~/netmind-lab/intelligence/remediation-proposal && source ../.venv/bin/activate && python diagnose_and_propose.py 172.100.100.11 ethernet-1/1` — should generate a real proposal, not "nothing to propose"<br>Re-enable the same way (`admin-state enable`) afterward | See `08-remediation-proposal.md` |
 | Shared venv exists | `ls ~/netmind-lab/intelligence/.venv` | See `08-remediation-proposal.md` §1 |
 
 ---
@@ -52,11 +52,19 @@ cat audit_log.jsonl
 
 Should show one JSON line per decision made (`"event": "decision"`,
 plus `"event": "execution"` once component #10 is chained in — see
-`10-config-push-executor.md`). Live-verified 2026-09-15 (entry 40):
-a rejection via blank Enter and an approval via `y`, each checked
-against this file afterward, with the "nothing applied" claim for the
-pre-#10 approval independently confirmed against the live device
-itself (`sr_cli`) — not just the printed message trusted at face value.
+`10-config-push-executor.md`). Cross-check the "nothing applied"
+claim for a pre-#10 approval directly on the device, don't just trust
+the audit log:
+
+```bash
+docker exec -it clab-netmind-2node-srl1 sr_cli
+info interface ethernet-1/1
+```
+
+Live-verified 2026-09-15 (entry 40): a rejection via blank Enter and
+an approval via `y`, each checked against the audit log afterward,
+with the "nothing applied" claim for the pre-#10 approval independently
+confirmed this same way.
 
 Full design detail, the credential-scoping investigation and its
 conclusion, and the audit-log schema: `intelligence/security-gate/README.md`.
