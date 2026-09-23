@@ -33,6 +33,20 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-23 (90) — new `docs/roadmap/COMPONENT-SUMMARY.md`: one consolidated table, why each technology, links, build order
+
+**Focus:** user asked for a single consolidated summary table across every component built so far — technology, status, *why that technology / what problem it solves*, and a link to the doc, laid out in real build/reference order, not the order the user happened to list them in.
+
+**What I built:** `docs/roadmap/COMPONENT-SUMMARY.md`, 16 rows. Distinct from `BACKLOG.md`'s Installation index (that's the *where*) and `docs/setup/README.md`'s Build order table (that's the *how*, step by step) — this one is the *why*, one line per component, no fluff.
+
+**Ordering, reasoned from actual dependencies, not copied from the user's list:** IaC (Ansible) → Lab environment → Kubernetes/Cilium (all three live inside doc 01, built first as substrate) → the strict detect→diagnose→propose→approve→execute chain, docs 02 through 10 in order → K8s/Cilium hardening (doc 01 §8, built later once the cluster existed) → CI/CD+Helm (doc 11, a later deployment-path upgrade) → AWS networking (doc 12, a separate exercise) → Kafka buffer (deferred, no doc, listed last).
+
+**One gap closed in the process:** the user's own list had "Configuration push (NETCONF, JSON-RPC)" and "Config-push executor" as two separate rows. Mapped them to two real, different docs — `08-remediation-proposal.md` (generates the NETCONF/JSON-RPC change proposal) and `10-config-push-executor.md` (applies it) — rather than pointing both at the same doc. Component #8 didn't have a row in the user's list at all before this; it's now represented correctly.
+
+**Also:** added a pointer to the new file from `docs/setup/README.md`'s "After all 11" section, so it's discoverable from the existing entry point instead of only reachable if someone already knows the filename.
+
+---
+
 ### 2026-09-23 (89) — Kafka confirmed not missing; `BACKLOG.md`'s own "Installation index" was the real blind spot, and it was badly stale
 
 **Focus:** direct, frustrated user pushback — asked twice now (LocalStack, then this) to find missing things, and reacted to being told about gaps one at a time instead of getting one real, complete sweep. Also renewed the standing complaint about doc length/format.

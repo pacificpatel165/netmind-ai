@@ -43,6 +43,7 @@ A separate exercise (`BACKLOG.md` item 29) closing the public-cloud-networking r
 
 ## After all 11
 
+- **One-table overview — every component, why it's that technology, one link each, in build order**: [`../roadmap/COMPONENT-SUMMARY.md`](../roadmap/COMPONENT-SUMMARY.md). Start here if you just want the whole picture without reading 12 docs.
 - **Consolidated test steps** (all components, one place): `docs/testing/TESTING.md`. Automated tests: `scripts/run-all-tests.sh`.
 - **Why each decision was made**, not just how: each doc points to its own component's `README.md` (`telemetry/`, `metrics/`, `grafana/`, `intelligence/<component>/`) and the relevant `PROGRESS_LOG.md` entries.
 - **The full exit criterion for the whole pipeline**: a real anomaly on the lab traced through detect → diagnose → propose → approve → execute → audit log, both write-back protocols (NETCONF and JSON-RPC) — see `docs/journal/2026-09-phase2-ai-layer-security-gate.md`.
