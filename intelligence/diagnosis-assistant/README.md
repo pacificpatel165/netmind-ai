@@ -10,7 +10,19 @@ and `PROGRESS_LOG.md` entries 21-23 for the full reasoning. Summary:
 - **Model:** Llama 3.1 8B, via Ollama, `keep_alive: 0` on every
   request so the model unloads immediately after each response rather
   than sitting resident (a real memory constraint on this machine, see
-  the setup doc §5).
+  the setup doc §5). Chosen over `llama3.2:3b` after a direct
+  benchmark (`benchmark.sh`, 2026-09-11): 3B misstated a real project
+  decision (said Kafka was "added" when it was deliberately skipped)
+  and cited sources vaguely; 8B got the fact right with an inline
+  citation on two separate runs. That correctness was judged worth
+  8B's ~2.3x slower response (67s vs. 29s on the same representative
+  prompt) for a tool whose whole value is grounded, cited answers.
+  `OLLAMA_KEEP_ALIVE` as a CLI/env var does **not** work against an
+  already-running `ollama serve` daemon (confirmed live: memory stayed
+  pinned at ~9.6GB across 20+ seconds) — only the per-request
+  `keep_alive: 0` in the API body actually works, which is why
+  `ollama_client.py` sets it on every call rather than relying on an
+  environment variable.
 - **Placement:** this whole component runs **host-level, not
   containerized** — same reasoning as Ollama's own placement (avoids
   re-solving Chroma/Prometheus's persistent-storage problem for a
@@ -101,20 +113,27 @@ way for a single run.
 
 ## Not yet done / known limits of this first build
 
+**Built and verified against the live lab, 2026-09-13
+(`PROGRESS_LOG.md` entries 21–29) — this section previously said
+"not yet tested end-to-end," which went stale once that run happened;
+fixed 2026-09-23 (the second time a "not yet done" claim in this repo
+went stale after the work finished, see `BACKLOG.md` item 41's log).**
+Real, still-open limitations:
+
 - **LLM-generated PromQL validation is syntactic only.** "Validated"
-  currently means "Prometheus accepted it and returned something," not
-  "it's the semantically right query for the question." Real
-  limitation of a stage-1 fallback that hasn't been exercised with a
-  real off-template question yet — revisit once it has been.
+  means "Prometheus accepted it and returned something," not "it's
+  the semantically right query for the question." A real off-template
+  question did make Llama 3.1 8B generate invalid PromQL once
+  (entry 28) — validation correctly rejected it rather than presenting
+  bad data, and that question (`octet_rate`, traffic rate) was
+  promoted to its own fixed template since it's too common to leave on
+  the fragile LLM-generated path. Still no guarantee for questions
+  that haven't been hit yet.
 - **No retry/repair loop on a rejected generated query.** If the
   model's first attempt fails validation, the assistant reports that
   plainly rather than asking the model to try again. Simpler for stage
   1; a repair loop is a natural stage-2 addition once real usage shows
   it's needed.
-- **Not yet tested end-to-end against the live lab** — built and
-  reviewed, but no confirmed run against the real Ollama/Prometheus/
-  Chroma stack yet. That run is the actual exit criterion for this
-  build, same pattern as every prior component.
 - **Citation quality depends on the model**, same as the benchmark
   found — this is Llama 3.1 8B's job to get right, not something the
   code enforces beyond asking for it in the prompt.

@@ -10,19 +10,10 @@ Prerequisite: components #1–4 (lab, telemetry, metrics, dashboards) are
 deployed and verified — this component queries Prometheus, which needs
 real data flowing first.
 
-**⚠️ This component does not deploy through containerlab.** It was
-moved off containerlab onto the real k3s cluster, deployed by Helm/CI
-(`BACKLOG.md` item 44, 2026-09-20) — see doc 11
-(`11-ci-cd-and-helm.md`) for the Helm/self-hosted-runner setup this
-needs first, which is a real prerequisite this doc's original
-`clab deploy`-based version didn't have. `netmind-2node.clab.yml`
-never had an `anomaly-detector` node in it after that move (only a
-comment block explaining why it isn't there) — `docker build` +
-`clab deploy` (this doc's old Deploy step) silently builds an unused
-local image and deploys a lab with no anomaly-detector container at
-all, which is why `curl localhost:9805/metrics` comes back empty: port
-9805 was the old containerlab-node port and nothing listens there
-anymore. Fixed 2026-09-22 after hitting exactly this live.
+**⚠️ This component does not deploy through containerlab** — it runs
+on the real k3s cluster via Helm/CI. Doc 11 (`11-ci-cd-and-helm.md`)
+covers the Helm/self-hosted-runner setup this needs first; do that
+before §1 below.
 
 ---
 
@@ -91,3 +82,21 @@ this component's pure logic (z-score math, the `interface_name` label
 handling) with Prometheus mocked — no lab or deploy required. Uses the
 shared venv at `intelligence/.venv` (item 32) — see
 `docs/testing/TESTING.md`'s "Automated tests" section for setup.
+
+---
+
+## Troubleshooting notes
+
+- **`curl localhost:9805/metrics` returns empty, no error, even after
+  a clean `docker build` + `clab deploy`.** You're on the pre-migration
+  flow — this component was moved off containerlab onto k3s entirely
+  (`BACKLOG.md` item 44, 2026-09-20). `netmind-2node.clab.yml` no
+  longer has an `anomaly-detector` node (only a comment explaining
+  why), so `clab deploy` silently builds an unused local image and
+  deploys a lab with nothing listening on the old port `9805`. Use §1
+  or §2 above instead, and curl port `30805` (§3), not `9805`.
+- **Pod never starts / stuck `Pending` or `ImagePullBackOff` after a
+  manual Helm install.** See `charts/anomaly-detector/README.md` —
+  most causes here are cross-network (Prometheus and the pod sit on
+  two separate Docker/Cilium networks) or a missing `ghcr.io` pull
+  secret, both covered there in detail rather than duplicated here.

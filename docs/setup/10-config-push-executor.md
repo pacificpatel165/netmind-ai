@@ -20,16 +20,6 @@ dependency, for the NETCONF path) is already included in the shared
 venv's union `requirements.txt` — nothing extra to install if that venv
 already exists.
 
-If you're still on the older per-component layout, install this
-component's dependency into `security-gate`'s venv specifically (this
-is how it was originally set up, before the shared venv existed):
-
-```bash
-cd ~/netmind-lab/intelligence/security-gate
-source .venv/bin/activate
-pip install -r ../config-push-executor/requirements.txt
-```
-
 ## 2. Running it (through `gate.py`, not standalone)
 
 ```bash
@@ -71,3 +61,17 @@ NETCONF path, and the audit-log two-event schema:
 for the ncclient/lxml bug above), protocol dispatch, and the
 always-reverify-device-state behavior, all against mocked RPC
 responses. Uses the shared `intelligence/.venv` from §1.
+
+---
+
+## Troubleshooting notes
+
+- **On an older per-component venv layout** (from before the shared
+  `intelligence/.venv` existed): install this component's dependency
+  into `security-gate`'s venv specifically instead (this is how it was
+  originally set up):
+  ```bash
+  cd ~/netmind-lab/intelligence/security-gate
+  source .venv/bin/activate
+  pip install -r ../config-push-executor/requirements.txt
+  ```

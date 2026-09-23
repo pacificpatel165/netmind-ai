@@ -32,24 +32,9 @@ to an already-running lab (new port publish, new bind mount) — a plain
 Not needed on later deploys once Prometheus is already part of the
 topology you're redeploying from.
 
-**One thing still needed after this redeploy, if component #1's
-Kubernetes/Cilium section (doc 01 §7) is already set up:** re-run doc
-01 §7 Configuration step 3's **host-side** line only —
-```bash
-sudo ip addr add 192.168.99.1/30 dev srl1_e1-2
-```
-That's the WSL2 host end of the `srl1:e1-2` veth pair, recreated fresh
-by every `clab deploy`, so its address never survives a redeploy on
-its own. **`srl1`'s own side of this no longer needs anything re-run**
-— its interface/subinterface/BGP config is baked into
-`lab/configs/srl1-bgp.cli` (`docs/roadmap/BACKLOG.md` item 38, closed
-2026-09-22) and comes back automatically the moment `srl1` boots. The
-Cilium-side `kubectl apply` (doc 01 §7 step 4) doesn't need re-running
-either — it lives in Kubernetes, which `clab destroy` never touches.
-This doc's own Verify step below only checks Prometheus scraping
-`gnmic`, not BGP/K8s connectivity — after the host-side line above,
-re-check doc 01 §7's Test table before assuming the rebuilt lab is
-fully healthy, rather than relying on this doc's Verify step alone.
+**⚠️ If component #1's Kubernetes/Cilium section (doc 01 §7) is
+already set up, one host-side command needs re-running after this —
+see Troubleshooting below.**
 
 ## 3. Verify
 
@@ -66,3 +51,26 @@ the container's published port automatically.
 That's the exit criterion — real interface telemetry queryable through
 PromQL, not just sitting in a file. Full design detail:
 `metrics/README.md`.
+
+---
+
+## Troubleshooting notes
+
+- **After this doc's `clab destroy` + `clab deploy`, Kubernetes pods
+  can't reach `srl1` / BGP peering looks down, even though this doc's
+  own Verify step above passed clean.** Expected if doc 01 §7's
+  Kubernetes/Cilium section was already set up before you ran this
+  doc — that step's Verify only checks Prometheus scraping `gnmic`, it
+  doesn't check BGP/K8s connectivity at all. Fix — re-run doc 01 §7
+  Configuration step 3's **host-side** line only:
+  ```bash
+  sudo ip addr add 192.168.99.1/30 dev srl1_e1-2
+  ```
+  That's the WSL2 host end of the `srl1:e1-2` veth pair, recreated
+  fresh by every `clab deploy`, so its address never survives a
+  redeploy on its own. Nothing else needs re-running: `srl1`'s own
+  interface/BGP config is baked into `lab/configs/srl1-bgp.cli` and
+  comes back automatically on boot, and the Cilium-side `kubectl
+  apply` (doc 01 §7 step 4) lives in Kubernetes, which `clab destroy`
+  never touches. After the command above, re-check doc 01 §7's own
+  Test table to confirm the rebuilt lab is fully healthy.

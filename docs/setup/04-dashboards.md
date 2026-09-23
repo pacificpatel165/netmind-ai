@@ -28,18 +28,7 @@ cd ~/netmind-lab/lab/topologies
 sudo clab deploy -t netmind-2node.clab.yml
 ```
 
-## 3. Known gotcha: empty `dashboards/` directory
-
-Git doesn't track empty directories. If `grafana/dashboards/` has no
-dashboard JSON committed and no tracked `.gitkeep`, the directory
-simply won't exist after a fresh clone/sync, and `clab deploy`'s
-bind-mount validation fails with `Failed to verify bind path: stat
-.../grafana/dashboards: no such file or directory`. Same class of issue
-as component #2's missing output directory — already fixed with a
-tracked `.gitkeep`, but worth recognizing immediately if it ever
-resurfaces after adding a new dashboard-only directory elsewhere.
-
-## 4. Verify
+## 3. Verify
 
 Open `http://localhost:3000` from Windows — no login required
 (anonymous viewer access is enabled for this local-only lab; admin
@@ -51,3 +40,16 @@ Prometheus scrape verified in component #3's setup doc.
 That's the exit criterion — the pipeline visibly real, not just
 checkable through `tail -f` and ad hoc PromQL. Full design detail:
 `grafana/README.md`.
+
+---
+
+## Troubleshooting notes
+
+- **`clab deploy` fails: `Failed to verify bind path: stat
+  .../grafana/dashboards: no such file or directory`.** Git doesn't
+  track empty directories — if `grafana/dashboards/` has no dashboard
+  JSON committed and no tracked `.gitkeep`, the directory simply won't
+  exist after a fresh clone/sync. Already fixed with a tracked
+  `.gitkeep`; worth recognizing immediately (same class of issue as
+  component #2's missing output directory) if it ever resurfaces after
+  adding a new dashboard-only directory elsewhere.

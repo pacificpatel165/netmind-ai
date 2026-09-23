@@ -25,19 +25,6 @@ cd ~/netmind-lab/intelligence/security-gate
 source ../.venv/bin/activate
 ```
 
-**If you're on a machine that still has the old per-component venv
-layout** (from before 2026-09-17's item 32 consolidation), create
-`security-gate`'s own venv instead — this was a real, live-found gap
-(entry 43: every `gate.py` run was silently borrowing
-`remediation-proposal/.venv` because `security-gate/.venv` never
-existed) fixed the same day by item 33:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
 ## 2. Running it
 
 ```bash
@@ -73,3 +60,25 @@ conclusion, and the audit-log schema: `intelligence/security-gate/README.md`.
 the audit log's schema/correlation, and default-deny logic with
 `builtins.input` mocked — no live lab required. Uses the shared
 `intelligence/.venv` from §1.
+
+---
+
+## Troubleshooting notes
+
+- **On an older per-component venv layout** (from before 2026-09-17's
+  item 32 consolidation, or if `source ../.venv/bin/activate` fails
+  because that path doesn't exist): create `security-gate`'s own venv
+  instead:
+  ```bash
+  cd ~/netmind-lab/intelligence/security-gate
+  python3 -m venv .venv
+  source .venv/bin/activate
+  pip install -r requirements.txt
+  ```
+- **`gate.py` runs but imports feel like they're coming from the wrong
+  place / a dependency you expected isn't there.** Confirm
+  `security-gate/.venv` actually exists rather than assuming it does —
+  on the older layout, every `gate.py` run can silently borrow
+  `remediation-proposal/.venv` instead if `security-gate`'s own venv
+  was never created, with no error to flag it. Create it explicitly
+  per the entry above if so.

@@ -33,6 +33,38 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-23 (80) — same lean-install-guide treatment applied to docs 02-06
+
+**Focus:** user asked for the same fix on docs 02-06, having said no to my initial read that they "already met the bar." Re-reviewed all five with the exact standard applied to doc 07/11: every inline explanation, warning block, or "known gotcha" written as narrative prose in the middle of a Setup/Deploy step gets pulled out into a dedicated Troubleshooting notes section at the bottom (symptom → cause → fix), even when short — the standard is structural (nothing but steps in the main flow), not just a length threshold.
+
+**Fixes, all five files:**
+- **Doc 02:** §3/§4's two "Known gotcha" sections (missing output directory; file stuck at zero bytes) moved into a Troubleshooting notes section, trimmed from live-session narrative ("Hit live on 2026-09-22 on a container that had been running since...") to symptom → fix.
+- **Doc 03:** the long inline BGP/host-veth caveat that had been sitting inside the Deploy step (§2) moved to Troubleshooting, replaced in Deploy with a one-line pointer.
+- **Doc 05:** the top-of-file migration warning block (explaining why `curl :9805` returns empty) trimmed to two lines in the Prerequisite section; the full explanation moved to a new Troubleshooting entry.
+- **Doc 06:** §3's client/server `chromadb` pin gotcha and the ONNX-cache-download explanation (added in log 78) both moved into Troubleshooting; the inline flow is now just build → deploy → ingest → verify → tests.
+- **Doc 04:** already close to the bar, but its "Known gotcha" section (empty `dashboards/` directory) was still inline between Deploy and Verify rather than in a Troubleshooting section — moved for consistency, nothing else needed changing.
+
+**Not touched:** doc 08 — reviewed again against the same standard and its content (interface-already-up non-bug note, cold-load timing, exit-criterion narrative) is proportionate to genuine operational instruction, not history; left as-is rather than trimmed for the sake of matching a pattern.
+
+Every `docs/setup/0N-*.md` file now follows one consistent shape: one-line "why, see README" pointer → numbered install/deploy/verify steps → automated tests → Troubleshooting notes (symptom → cause → fix, nothing else) at the bottom. Doc 01 remains its own case (tool-organized, larger by genuine scope) and doc 11 was already brought to this shape in log 79.
+
+---
+
+### 2026-09-23 (79) — setup docs were reading as design journals, not install guides — doc 07 rewritten in full, doc 11 and three others trimmed
+
+**Focus:** direct user complaint after reading doc 07 — too much history/rationale mixed into the step-by-step, to the point that actually getting the component running means reading a narrative first. Asked for a review of every `docs/setup/*.md` file against that standard: a real installation guide, with "why" content moved to the component's own README/PROGRESS_LOG and only issue→fix content kept in Troubleshooting.
+
+**Reviewed every file in `docs/setup/` against that bar, not assumed uniformly bad:** doc 07 was the true outlier — 13.5KB, effectively PROGRESS_LOG entries 21-29 and the 3B-vs-8B benchmark narrative copy-pasted inline (decision rationale, memory-investigation play-by-play, "first pass was wrong" corrections, exit-criteria prose) ahead of the actual install steps. Doc 11 had the same problem at smaller scale — its "Four real bugs" section was four paragraphs of narrative rather than terse issue→fix entries. Docs 09/10 had two short narrative asides each (why an old per-component venv fallback exists). Docs 02, 03, 04, 05, 06, 08 were already close to the target shape (one-line "why, see README" pointer + numbered steps + Troubleshooting) and didn't need rework. Doc 01 was excluded deliberately — it was rebuilt into the tool-organized Setup/Configuration/Test/Troubleshooting/Teardown structure earlier this rebuild pass (log 72-74) and already matches this standard; its length is genuinely 6 tools' worth of steps, not narrative bloat.
+
+**Fixes:**
+- **Doc 07** rewritten in full: 8 short numbered sections (install Ollama, pull the model, shared venv, run it, switch providers, verify, automated tests) plus a real Troubleshooting-notes section (issue → fix, no narrative) at the end. Cut from 13.5KB to roughly a third of that. Nothing deleted — the decision rationale (model benchmark numbers, the `OLLAMA_KEEP_ALIVE` finding) was moved into `intelligence/diagnosis-assistant/README.md`'s design-decisions section, which didn't have those specifics before. Also caught and fixed while there: that README's "Not yet done" section still claimed "not yet tested end-to-end," which went stale once entries 21-29 and 61 proved otherwise — the same class of gap as entry 77's doc 05 finding, now the second recurrence.
+- **Doc 11**: "Four real bugs" section rewritten as four Troubleshooting-notes entries (symptom → root cause → fix, code kept verbatim), narrative framing removed. Cross-reference in §3 fixed to match ("fix 3 below" → the actual new entry).
+- **Docs 09/10**: the old-venv-layout fallback commands moved out of the main install flow and into a Troubleshooting-notes section each, with the historical justification trimmed to one line.
+
+**Not done:** docs 02-06, 08 left untouched (already met the bar on review, not skipped); doc 01 left untouched (already correct shape, different reason). No content was deleted — everything moved either into a README's design section or into a Troubleshooting entry, so the "why" and the hard-won gotchas are both still findable, just not in the way of someone who only wants to get the thing running.
+
+---
+
 ### 2026-09-22 (78) — component #6's ONNX embedding model was re-downloading on every `docker run` — fixed with a persistent, sync-excluded cache mount
 
 **Focus:** user noticed the ~79MB ONNX embedding-model download (`all-MiniLM-L6-v2/onnx.tar.gz`) happening twice in one live test session — once during `ingest.py`, again during `query.py` — and asked why, since only one real index build happened (`Ingested 608 chunks from 23 documents` printed once, not twice).

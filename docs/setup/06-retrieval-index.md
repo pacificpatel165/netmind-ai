@@ -31,18 +31,7 @@ cd ~/netmind-lab/lab/topologies
 sudo clab deploy -t netmind-2node.clab.yml
 ```
 
-## 3. Known gotcha: client/server `chromadb` pin must match
-
-The Chroma server image is pinned to `chromadb/chroma:0.5.23` in the
-topology, matching this directory's `chromadb==0.5.23` client pin — not
-`:latest`. The client and server share the same package and its
-collection-config JSON schema changes across versions; a `:latest`
-server paired with this pinned client fails with `KeyError: '_type'`
-inside `CollectionConfigurationInternal.from_json` on the very first
-`get_or_create_collection()` call. If either pin is ever bumped, bump
-the other to match.
-
-## 4. Ingest the docs
+## 3. Ingest the docs
 
 ```bash
 mkdir -p ~/netmind-lab/intelligence/retrieval-index/.cache
@@ -55,18 +44,10 @@ docker run --rm --network netmind-mgmt \
 Bind-mounts the whole repo read-only, so it always reads current
 content — no image rebuild needed just to re-ingest after docs change,
 only to change `ingest.py`/`query.py` themselves. Idempotent — safe to
-re-run any time.
+re-run any time. The second `-v` avoids re-downloading a ~79MB
+embedding model on every run — see Troubleshooting if you skip it.
 
-The second `-v` matters: `--rm` gives every run a fresh container
-filesystem, and Chroma's default embedding function downloads a
-~79MB ONNX model on first use — without a persistent mount there, that
-download repeats on *every* `docker run`, `ingest.py` and `query.py`
-alike (confirmed live 2026-09-22, both re-downloaded it in the same
-session). `scripts/sync-to-lab.sh` excludes this path from its
-delete-sync so it survives across syncs too. Full detail:
-`intelligence/retrieval-index/README.md`.
-
-## 5. Verify
+## 4. Verify
 
 ```bash
 docker run --rm --network netmind-mgmt \
@@ -81,10 +62,30 @@ docs — real retrieval against real content is the exit criterion, not
 just "the container started." Full design detail:
 `intelligence/retrieval-index/README.md`.
 
-## 6. Automated tests (optional, no lab or Chroma needed)
+## 5. Automated tests (optional, no lab or Chroma needed)
 
 Since 2026-09-17 (`BACKLOG.md` item 30b), `test_ingest.py`/
 `test_query.py` cover `chunk_text()`'s boundary behavior and the
 ingest/query call shapes with `chromadb.HttpClient` mocked — no live
 Chroma required. Uses the shared venv at `intelligence/.venv` (item
 32) — see `docs/testing/TESTING.md`'s "Automated tests" section.
+
+---
+
+## Troubleshooting notes
+
+- **`get_or_create_collection()` fails with `KeyError: '_type'` inside
+  `CollectionConfigurationInternal.from_json`.** Client/server
+  `chromadb` version mismatch — the Chroma server image is pinned to
+  `chromadb/chroma:0.5.23` in the topology, matching this directory's
+  `chromadb==0.5.23` client pin, deliberately not `:latest` (the
+  collection-config JSON schema changes across versions). If either
+  pin is ever bumped, bump the other to match.
+- **`ingest.py`/`query.py` each take 60-120s and re-download a ~79MB
+  ONNX model, every single run.** Missing the second `-v` in §3/§4
+  above — `--rm` gives every run a fresh container filesystem, and
+  Chroma's default embedding function downloads that model on first
+  use with nowhere persistent to cache it. Add the
+  `-v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma`
+  mount shown above; it downloads once and every run after that reuses
+  it.
