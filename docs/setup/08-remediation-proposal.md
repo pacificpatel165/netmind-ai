@@ -6,10 +6,20 @@ only (never LLM-authored), the standalone-then-chained trigger design —
 see `intelligence/remediation-proposal/README.md` and `PROGRESS_LOG.md`
 entries dated 2026-09-14/15.
 
-Prerequisite: component #1 (lab) is deployed. `diagnose_and_propose.py`
-(the chained entry point) additionally needs component #7's full stack
-— Chroma, Prometheus, a host-installed Ollama — see
-`07-diagnosis-assistant.md`.
+Prerequisite: component #1 (lab) is deployed — use `lab-up.sh`, not a
+raw `clab deploy`, if the lab may have been stopped since last time
+(see `01-network-lab-environment.md` §4; also Troubleshooting below).
+`diagnose_and_propose.py` (the chained entry point) additionally needs
+component #7's full stack — Chroma, Prometheus, a host-installed Ollama
+— see `07-diagnosis-assistant.md`.
+
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab deployed and up | `docker ps --filter "name=clab-netmind-2node-srl"` — both `Up` | `bash scripts/lab-up.sh` |
+| Shared venv exists (if already created for another component) | `ls ~/netmind-lab/intelligence/.venv` | Run §1 below |
+| (Only for §3's chained path) Component #7's full stack up | See `07-diagnosis-assistant.md`'s own Pre-flight check | `07-diagnosis-assistant.md` |
 
 ---
 
@@ -30,6 +40,9 @@ to the specific interpreter version):
 sudo apt update
 sudo apt install -y python3-pip python3.11-venv   # or whatever `python3 --version` reports
 ```
+
+`apt install` no-ops on a package that's already present, so this is
+safe to run even if it's already installed — no need to check first.
 
 Create the shared venv once:
 
@@ -88,3 +101,23 @@ shapes against the exact values proven live above; `test_state_client.py`
 covers `get_admin_state()`'s error handling, including the real
 silently-empty-read regression from entry 41. Uses the shared
 `intelligence/.venv` from §1 — see `docs/testing/TESTING.md`.
+
+---
+
+## Troubleshooting notes
+
+- **`propose.py`/`diagnose_and_propose.py` crash with
+  `requests.exceptions.ConnectionError: ... Failed to establish a new
+  connection: [Errno 113] No route to host` against
+  `172.100.100.11:443`.** `srl1` isn't actually running — check with
+  `docker ps -a --filter "name=clab-netmind-2node-srl"`; if it shows
+  `Exited` rather than `Up`, a plain `clab deploy` won't bring it back
+  (see `01-network-lab-environment.md` §4 Troubleshooting — it can't
+  reconcile links into a dead container netns). Fix:
+  ```bash
+  cd ~/netmind-lab/lab/topologies
+  sudo clab destroy -t netmind-2node.clab.yml --cleanup
+  sudo clab deploy -t netmind-2node.clab.yml
+  ```
+  or just run `lab-up.sh` going forward, which detects and restarts
+  `Exited` nodes automatically instead of requiring a full destroy.

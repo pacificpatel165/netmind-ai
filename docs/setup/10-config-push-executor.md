@@ -10,6 +10,12 @@ entries dated 2026-09-16.
 Prerequisite: component #9 (security gate) is set up and working — this
 component isn't run standalone, only through `gate.py`.
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Component #9 working | `cd ~/netmind-lab/intelligence/security-gate && source ../.venv/bin/activate && python gate.py 172.100.100.11 ethernet-1/1` reaches the approval prompt | See `09-security-gate.md` |
+
 ---
 
 ## 1. Python environment

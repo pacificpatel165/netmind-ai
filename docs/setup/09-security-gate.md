@@ -11,6 +11,13 @@ working — `gate.py` imports `diagnose_and_propose()` from
 `remediation-proposal/` as a library, so it needs that component's full
 stack (lab, Chroma, Prometheus, Ollama).
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Component #8 working end to end | `cd ~/netmind-lab/intelligence/remediation-proposal && source ../.venv/bin/activate && python diagnose_and_propose.py 172.100.100.11 ethernet-1/1` completes without error | See `08-remediation-proposal.md` |
+| Shared venv exists | `ls ~/netmind-lab/intelligence/.venv` | See `08-remediation-proposal.md` §1 |
+
 ---
 
 ## 1. Python environment

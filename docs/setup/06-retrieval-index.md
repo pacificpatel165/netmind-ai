@@ -12,6 +12,12 @@ depend on telemetry/metrics/dashboards being up, only on `srl1`/`srl2`
 existing for the docs corpus's content to be meaningful later (it can
 technically ingest with any lab state).
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab deployed and Chroma up (needed before §3/§4, not §1) | `docker ps --filter "name=clab-netmind-2node-chroma"` shows `Up` | `bash scripts/lab-up.sh`, or §2 below on first deploy |
+
 ---
 
 ## 1. Build the image (required before first use)
@@ -30,6 +36,8 @@ Rebuild whenever `ingest.py`/`query.py` change.
 cd ~/netmind-lab/lab/topologies
 sudo clab deploy -t netmind-2node.clab.yml
 ```
+
+(Or the `lab-up.sh` wrapper — see `01-network-lab-environment.md` §4.)
 
 ## 3. Ingest the docs
 

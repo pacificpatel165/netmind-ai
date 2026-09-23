@@ -33,6 +33,49 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-23 (82) — added a real Pre-flight check section to docs 02–10, per direct user request
+
+**Focus:** user's response to log 81's failure — the doc's prose "Prerequisite: component #1 is deployed" line was never something you could actually check, it was just a claim to trust. Asked for every setup doc to have a pre-validation block: what's actually depended on, the exact command to verify it, and what to do if it's not there.
+
+**Format agreed with user (asked first, not assumed):** a `## Pre-flight check` table — Dependency / Verify / If not — placed right after each doc's existing Prerequisite paragraph, before the numbered Setup/Deploy steps. Applied to all of docs 02–10 in one pass, matching the project-wide consistency push from logs 79–80.
+
+**Real bug caught while doing this:** doc 02's Prerequisite line pointed at `01-network-lab-environment.md §8` for the `gnmic` CLI install step — doc 01 only goes up to `§7` (Cilium); the real section is `§5` (gnmic). Fixed alongside the new table, not left for someone to trip over.
+
+**Tables added, one row per real dependency (not just "the lab"):**
+- Doc 02: lab up (`docker ps` filter) + host `gnmic` CLI present.
+- Doc 03: lab up + `gnmic` actually streaming (`tail` the output file, not just container status).
+- Doc 04: Prometheus actually scraping `gnmic` (`curl` the targets API), not just "container running."
+- Doc 05: components #1–4 up, and k3s/Helm/runner set up (doc 11) for the CI path.
+- Doc 06: lab deployed and Chroma specifically up.
+- Doc 07: lab up + Prometheus scraping + retrieval index actually ingested (a real `query.py` call, not just "Chroma is running").
+- Doc 08: lab up + shared venv exists, plus a conditional row for #7's stack only when using the chained path.
+- Doc 09: component #8 working end to end (a real `diagnose_and_propose.py` run), not just "set up."
+- Doc 10: component #9 working (a real `gate.py` run reaching the approval prompt).
+
+**Not touched:** doc 11 — its existing §3 ("Confirm the runner can actually do the job") already does this exact job, and does it better than a generic table would (it also catches the systemd/KUBECONFIG environment gap a simple command check can't see). Doc 01 excluded per the user's own scoping answer.
+
+Every dependency check in these tables is a real command that would have caught log 81's actual failure (`docker ps --filter ... srl` showing `Exited` instead of `Up`) before `propose.py` ever ran, not after.
+
+---
+
+### 2026-09-23 (81) — doc 08 rebuild test hit a real "No route to host" failure — root cause was the lab, not the code, plus two more doc-quality fixes
+
+**Focus:** live rebuild-test of doc 08 (`08-remediation-proposal.md`). `python propose.py 172.100.100.11 ethernet-1/1` crashed with `requests.exceptions.ConnectionError: ... [Errno 113] No route to host` against `172.100.100.11:443`.
+
+**Root cause, confirmed against real output, not guessed:** `srl1`/`srl2` were `Exited (143)` — stopped roughly 2 hours earlier, almost certainly by a WSL2/laptop restart — so `172.100.100.11` genuinely had no route, nothing was listening. `docker ps -a` confirmed it before anything was changed. A plain `sudo clab deploy` did not fix it (`ERROR Desired endpoint srl1:e1-1 cannot be reconciled: ... container network namespace is not available (status=Stopped)`) — `clab deploy` doesn't restart already-created-but-stopped containers, exactly the scenario `scripts/lab-up.sh` was purpose-built for back on 2026-09-11. Fix: `sudo clab destroy -t netmind-2node.clab.yml --cleanup` then `sudo clab deploy`, which brought both nodes back `Up`; re-running `propose.py` then succeeded (`ethernet-1/1 on 172.100.100.11 is already admin-state enable -- nothing to propose.`), confirming the JSON-RPC path itself was never broken.
+
+**Real doc gap found, not just this one crash:** `lab-up.sh` already exists and already handles this exact Exited-node case, but docs 02, 03, 04, 06 all instruct a raw `sync-to-lab.sh` + `clab deploy` in their own Deploy steps with no mention of it (doc 02 had a pointer to it, but at a wrong section number — `§11`, doc 01 has no `§11`, the real section is `§4`). Doc 08 didn't mention the lab needing to be up-to-date at all beyond "component #1 is deployed" in its Prerequisite line, and had no Troubleshooting section to catch this.
+
+**Fixes:**
+- Doc 02: fixed the wrong `lab-up.sh` cross-reference (`§11` → `§4`).
+- Docs 03, 04, 06: added a one-line pointer to `lab-up.sh` as the preferred alternative to raw `clab deploy`, next to each Deploy step.
+- Doc 08: Prerequisite line now says to use `lab-up.sh` if the lab may have been stopped since last time; added a new Troubleshooting notes section with this exact symptom → cause → fix.
+- Docs 07 and 08: added a one-line note next to their `apt install` commands (Ollama's `zstd` dependency; `python3-pip`/`python3.11-venv`) that `apt install` no-ops on an already-installed package, so the command is always safe to run rather than something to conditionally skip — this was a direct user ask (the repeated-install-command friction noticed while working through docs 07/08 back to back).
+
+**Not confirmed — leave open:** this rebuild-test also should have been the first live end-to-end verification of item 38 (the `lab/configs/srl1-bgp.cli` startup-config fix — does `srl1`'s BGP/`e1-2` config really come back automatically after `clab destroy --cleanup`, with zero manual `sr_cli` typing?). The verification attempt itself failed on a command-syntax issue (`docker exec -it ... sr_cli -c "show network-instance default protocols bgp neighbor"` returned `Parsing error: Unknown token 'commit'`, unrelated to the actual command text — not yet diagnosed, possibly a stray terminal/history artifact from the `-it` flag). `propose.py`'s success only confirms `ethernet-1/1` (the `srl1`–`srl2` data link) came up, not that the `e1-2`/BGP peering did. Item 38's live BGP check is still genuinely open — do not mark it verified based on this entry.
+
+---
+
 ### 2026-09-23 (80) — same lean-install-guide treatment applied to docs 02-06
 
 **Focus:** user asked for the same fix on docs 02-06, having said no to my initial read that they "already met the bar." Re-reviewed all five with the exact standard applied to doc 07/11: every inline explanation, warning block, or "known gotcha" written as narrative prose in the middle of a Setup/Deploy step gets pulled out into a dedicated Troubleshooting notes section at the bottom (symptom → cause → fix), even when short — the standard is structural (nothing but steps in the main flow), not just a length threshold.

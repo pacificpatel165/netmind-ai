@@ -8,7 +8,14 @@ the deliberate no-Kafka scope — see `telemetry/README.md` and
 
 Prerequisite: component #1's lab is installed and `gnmic` itself is
 already installed inside the `Containerlab` distro (see
-`01-network-lab-environment.md` §8) — this file assumes both.
+`01-network-lab-environment.md` §5) — this file assumes both.
+
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab is deployed and up (not just deployed once, ever) | `docker ps --filter "name=clab-netmind-2node-srl"` — both `srl1`/`srl2` show `Up` | `bash scripts/lab-up.sh` |
+| Host `gnmic` CLI installed (only for ad hoc `capabilities` checks against the lab, not needed to run this component) | `gnmic version` | See `01-network-lab-environment.md` §5 |
 
 ---
 
@@ -27,7 +34,7 @@ cd ~/netmind-lab/lab/topologies
 sudo clab deploy -t netmind-2node.clab.yml
 ```
 
-(Or the `lab-up.sh` wrapper — see `01-network-lab-environment.md` §11.)
+(Or the `lab-up.sh` wrapper — see `01-network-lab-environment.md` §4.)
 
 ## 3. Verify it's actually streaming
 

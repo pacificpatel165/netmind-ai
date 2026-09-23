@@ -15,6 +15,13 @@ on the real k3s cluster via Helm/CI. Doc 11 (`11-ci-cd-and-helm.md`)
 covers the Helm/self-hosted-runner setup this needs first; do that
 before §1 below.
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab, telemetry, metrics, dashboards (#1–4) up | `docker ps` shows `srl1`/`srl2`/`gnmic`/`prometheus`/`grafana` all `Up` | See docs 01–04, or `bash scripts/lab-up.sh` |
+| k3s + Helm + self-hosted runner set up (needed for §1's CI path) | `kubectl get nodes` shows `Ready`; `helm version` succeeds | See `11-ci-cd-and-helm.md` |
+
 ---
 
 ## 1. The real deployment path: push to `main`, CI handles the rest

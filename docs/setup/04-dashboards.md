@@ -9,6 +9,13 @@ Prerequisite: component #3 (metrics store) is deployed and scraping
 successfully — this component only visualizes what Prometheus already
 has.
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab is deployed and up | `docker ps --filter "name=clab-netmind-2node-srl"` — both `Up` | `bash scripts/lab-up.sh` |
+| Prometheus scraping `gnmic` | `curl -s localhost:9090/api/v1/targets \| grep -A2 netmind-gnmic` shows `"health":"up"` | See `03-metrics-store.md` |
+
 ---
 
 ## 1. Nothing extra to install
@@ -27,6 +34,8 @@ bash /mnt/c/MyWorkSpace/AI-Projects/NetMind-AI/scripts/sync-to-lab.sh
 cd ~/netmind-lab/lab/topologies
 sudo clab deploy -t netmind-2node.clab.yml
 ```
+
+(Or the `lab-up.sh` wrapper — see `01-network-lab-environment.md` §4.)
 
 ## 3. Verify
 

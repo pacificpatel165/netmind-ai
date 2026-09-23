@@ -8,6 +8,13 @@ and `PROGRESS_LOG.md` entries dated 2026-09-10.
 Prerequisite: component #2 (telemetry collector) is deployed and
 streaming — this component scrapes `gnmic`'s Prometheus output directly.
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab is deployed and up | `docker ps --filter "name=clab-netmind-2node-srl"` — both `Up` | `bash scripts/lab-up.sh` |
+| `gnmic` actually streaming | `tail -n5 ~/netmind-lab/telemetry/output/netmind-telemetry.jsonl` shows recent, growing output | See `02-telemetry-collector.md` |
+
 ---
 
 ## 1. Nothing extra to install
@@ -30,7 +37,10 @@ The full-redeploy step matters the first time this component is added
 to an already-running lab (new port publish, new bind mount) — a plain
 `clab deploy` over an already-running topology won't pick those up.
 Not needed on later deploys once Prometheus is already part of the
-topology you're redeploying from.
+topology you're redeploying from — for ordinary later redeploys, prefer
+`lab-up.sh` over a raw `clab deploy` (see `01-network-lab-environment.md`
+§4) since it also recovers `srl1`/`srl2` if they're `Exited` from a prior
+WSL2/laptop restart, which a plain `clab deploy` does not.
 
 **⚠️ If component #1's Kubernetes/Cilium section (doc 01 §7) is
 already set up, one host-side command needs re-running after this —

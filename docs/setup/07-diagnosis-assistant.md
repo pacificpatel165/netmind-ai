@@ -11,6 +11,14 @@ Prerequisite: components #1, #3, #6 (lab, metrics, retrieval index)
 deployed and verified — this component queries Prometheus and Chroma,
 both need real data/content in them first.
 
+## Pre-flight check
+
+| Dependency | Verify | If not |
+|---|---|---|
+| Lab deployed and up | `docker ps --filter "name=clab-netmind-2node-srl"` — both `Up` | `bash scripts/lab-up.sh` |
+| Prometheus scraping | `curl -s localhost:9090/api/v1/targets \| grep -A2 netmind-gnmic` shows `"health":"up"` | See `03-metrics-store.md` |
+| Retrieval index ingested | `docker run --rm --network netmind-mgmt -v ~/netmind-lab/intelligence/retrieval-index/.cache:/root/.cache/chroma netmind-retrieval-tools:latest python query.py "test"` returns real chunks, not an empty result | See `06-retrieval-index.md` |
+
 ---
 
 ## 1. Install Ollama and its dependencies
@@ -20,6 +28,10 @@ sudo apt update
 sudo apt install -y zstd   # not in the base distro image; Ollama's install script needs it
 curl -fsSL https://ollama.com/install.sh | sh
 ```
+
+`apt install` no-ops on a package that's already present, so this is
+safe to run even if `zstd`/Ollama are already installed — no need to
+check first.
 
 The install script starts its own background `ollama serve`
 automatically (`127.0.0.1:11434`) — don't also run `ollama serve`
