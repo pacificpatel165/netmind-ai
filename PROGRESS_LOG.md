@@ -33,6 +33,18 @@ Build order follows the numbering: 1→4 is phase 4 (telemetry), 5→10 is phase
 
 ---
 
+### 2026-09-23 (91) — new "Enhancement ideas" section in `BACKLOG.md`; confirmed the technical backlog itself has nothing outstanding beyond it
+
+**Focus:** user asked for a design-perspective brainstorm on where to take this project next, then asked to (a) confirm nothing is actually pending from prior work before adding new ideas, and (b) keep website/job-search/interview-prep out of this file — different scope.
+
+**Confirmed clean first, not assumed:** read `BACKLOG.md`'s own Resolved section in full (44 entries) and the Open/deferred section (rows 1–38) before adding anything. Nothing outstanding beyond what's already tracked as deliberately deferred — the repo-level backlog is accurate as of this entry.
+
+**Added:** a new `## Enhancement ideas (not yet scoped as backlog items)` section, distinct from Open/deferred (those are things already hit and set aside mid-build; these are proposed, not-yet-started next work). Flagged three existing Open/deferred rows as worth pulling forward first (14 — admin/oper-state anomaly detection, 23 — LLM PromQL repair loop, 27 — credential scoping via TACACS+/`sr_cli`) since they're cheap relative to payoff and don't need new design. Four new rows (45–48): Elasticsearch as the security-gate's audit-log/event store (reuses real, currently-dormant production Elasticsearch experience), a second NOS in the lab (Arista cEOS/FRRouting) to prove the pipeline is vendor-general, a controlled misconfiguration injector for the K8s hardening loop (one-time scan → demonstrable detect-and-fix loop), and a tiered/auto-approve security-gate path with a rollback watchdog (the real flagship-differentiator upgrade, deliberately sequenced last — highest complexity, highest risk of undercutting the existing security-gate story if rushed).
+
+**Scope boundary held on purpose:** website/personal-platform (Signal Path plan item 42) and job-search strategy/interview prep (item 43) are explicitly NOT added here — this file is `netmind-ai`'s own repo backlog, scoped to the code. Those two are a different track, already tracked in the Signal Path plan doc, not this repo.
+
+---
+
 ### 2026-09-23 (90) — new `docs/roadmap/COMPONENT-SUMMARY.md`: one consolidated table, why each technology, links, build order
 
 **Focus:** user asked for a single consolidated summary table across every component built so far — technology, status, *why that technology / what problem it solves*, and a link to the doc, laid out in real build/reference order, not the order the user happened to list them in.

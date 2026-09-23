@@ -91,6 +91,31 @@ Smaller/lower-priority rows (5, 6, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23,
 | 26 | Grafana raw-metric panels' `{{name}}` legend references render blank | #4 dashboards | Cosmetic fallout of the same label-key bug — panels don't filter on `name` so the underlying data is correct, only the legend text is affected; not worth rewriting every panel's `legendFormat` until this is confirmed to actually matter day-to-day | Panel `legendFormat` strings swapped from `{{name}}` to `{{interface_name}}`, once someone's actually annoyed by blank legends rather than as a standalone task | 2026-09-13, log (26) |
 | 27 | Least-privilege credential scoping for component #10's writes | #9 security gate, #10 config-push executor | Live-tested against `srl1` (2026-09-16, log 41): non-superuser local AAA roles get zero YANG-path data access via NETCONF/JSON-RPC on this SR Linux image — `services`/`netconf allowed-operations` only gate which RPCs a session may attempt, not whether it can touch any path data; confirmed by a clean isolated test flipping only `superuser`. `cli allow-command-list`/`deny-command-list` *is* real scoping, but `sr_cli`-only. Decided to accept the ceiling for now rather than rework the protocol path — component #10 uses the full `admin` credential, and #9's approval gate + audit log carry the actual security boundary. **Real paths not yet tried, worth a deliberate look later, not closed as "impossible":** (a) switch just the write path to `sr_cli` + `allow-command-list` scoped to exactly the `admin-state` command, keeping reads on JSON-RPC with `admin` — smaller lift than a full protocol switch; (b) TACACS+ external authorization (`system aaa authorization role ... tacacs priv-lvl` exists in this device's own config tree, unexplored) — may support per-command authorization via an external TACACS+ server with finer granularity than local AAA offers; (c) re-check newer SR Linux releases/docs for a local-AAA `rule`/`path`/`action` model — the general documentation that started this investigation may describe a version or feature not present in `ghcr.io/nokia/srlinux:latest` @ 26.7.2 specifically, not something absent from the platform entirely | A working, live-verified way for a non-superuser credential to write just the `admin-state` leaf (or read/write scoped to this project's actual remediation surface) via *some* real protocol path — sr_cli scoping, TACACS+, or a newer image — tested the same way this investigation was: one variable at a time, against the real device | 2026-09-16, log (41) |
 
+## Enhancement ideas (not yet scoped as backlog items)
+
+Distinct from **Open/deferred** above — those are things we already ran
+into and deliberately set aside mid-build. These are forward-looking:
+proposed next work, not yet started, not yet given a real design pass.
+Added here so they're tracked instead of living only in a chat.
+
+**Worth pulling forward first, before anything new below** — three rows
+already in Open/deferred are cheap relative to their payoff and don't
+need a new idea, just prioritization: item 14 (admin/oper-state anomaly
+detection — direct extension of an existing detector), item 23 (LLM
+PromQL repair loop — small, contained), and item 27 (credential
+scoping via TACACS+/`sr_cli allow-command-list` — the one open item
+that speaks directly to the ethical-hacking/security side of the career
+plan, not just network automation generally).
+
+| # | Idea | Component | Why it's worth doing | What "done" looks like | Priority |
+|---|---|---|---|---|---|
+| 45 | Elasticsearch as the security-gate's audit-log/event store, replacing the flat `audit_log.jsonl` | #9 security gate | Real, production Elasticsearch experience (MCP's alert/event dashboard) that this project currently doesn't touch anywhere — Prometheus covers metrics, Chroma covers vectors, and the audit log is grep-only. Low implementation risk since it's a tool already known cold, and it closes a real dormant-skill gap in the project | Decision/execution events written to (or dual-written into) an Elasticsearch index, a basic Kibana view over them, confirmed against real entries from a live approve/execute run | High — low effort, reuses an existing skill, closes a real gap |
+| 46 | Second NOS in the lab (Arista cEOS or FRRouting) alongside SR Linux | #1 network lab, cross-cutting | Proves the detect→diagnose→propose→approve→execute pipeline generalizes across vendors instead of being SR-Linux-specific — direct match to the multi-vendor telecom background this project is meant to demonstrate | Diagnosis/remediation pipeline run successfully against both node types; any vendor-specific abstraction point identified (or confirmed unnecessary) | Medium — real effort, schedule deliberately rather than picking it up mid-week |
+| 47 | Controlled misconfiguration injector for the K8s/Cilium hardening loop | K8s/Cilium hardening (Resolved, "first loop") | Turns a one-time `trivy k8s`/`kube-bench` scan into a demonstrable detect-and-fix loop — a script deliberately reintroduces a finding (relaxed `CiliumNetworkPolicy`, dropped `securityContext` constraint), confirms the scanner (or the anomaly layer) actually catches it, then re-fixes and re-verifies | Injector script exists and has been run live at least once; the reintroduced finding is shown caught, then fixed, then re-scanned clean | Medium — cheap since the scanning is already wired up |
+| 48 | Tiered / auto-approve path on the security gate, with a rollback watchdog | #9 security gate, #10 config-push executor | The actual flagship-differentiator upgrade: a defined "known-safe" class of change (e.g. re-enabling an admin-state this same pipeline just disabled) auto-approves instead of always stopping for a human, with a watchdog that rolls back if a new anomaly fires within N minutes of execution. Everything outside that known-safe class stays human-gated exactly as now | A defined "known-safe" change class, an auto-approval path built and live-tested, and the rollback watchdog demonstrated actually triggering on a deliberately bad outcome | Low / later — highest complexity and the one idea here that risks undercutting the existing security-gate story if done carelessly; deliberately sequenced last |
+
+---
+
 ## Resolved
 
 | # | Topic | Component | Resolved | Notes |
