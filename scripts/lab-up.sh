@@ -45,6 +45,17 @@ fi
 echo "== Running clab deploy to reconcile the rest =="
 sudo clab deploy -t "$TOPO"
 
+# Step 2b: srl1's BGP/e1-2 underlay config (`startup-config:` in
+# $TOPO) is applied by containerlab itself during the deploy above --
+# except a real, reproducible containerlab bug (found live 2026-09-24)
+# means that application silently doesn't take, even on a genuinely
+# fresh `clab deploy` with a clean "All changes have been committed"
+# in its own log. See scripts/apply-srl1-bgp.sh for the full story and
+# the workaround; run it unconditionally here so this is never a
+# manual step to remember, on either a first deploy or a restart.
+echo "== Applying srl1's BGP config (containerlab startup-config workaround) =="
+bash "$REPO_NATIVE/scripts/apply-srl1-bgp.sh"
+
 # Step 3: set Docker's own restart policy on every container in this
 # lab. Containerlab's topology schema has no restart-policy field
 # (checked against containerlab.dev/manual/nodes/, 2026-09-11), but

@@ -511,20 +511,31 @@ its own. This is a different thing from `srl1`'s own config below.
 
 `srl1`'s side — the `e1-2` interface/subinterface, its IP, the
 `network-instance` binding, and the full eBGP peering config — is
-**not** a manual `sr_cli` step anymore. It's baked into
-`lab/configs/srl1-bgp.cli` and wired into `srl1`'s node definition in
-`netmind-2node.clab.yml` via `startup-config:`, so containerlab applies
-and commits it itself the moment `srl1` boots — on *every* deploy,
-including a full `clab destroy --cleanup`. **Fixed 2026-09-22
-(`docs/roadmap/BACKLOG.md` item 38, closed)** — this used to be a
-`sr_cli` block re-typed by hand after every redeploy, and the config
-it built silently evaporated the moment anything (including an
-unrelated doc like `03-metrics-store.md`) ran `clab destroy` against
-this topology. Nothing to type here now; `lab/configs/srl1-bgp.cli` is
-the source of truth if you ever need to change this peering (edit that
-file, not the running config, so the change survives the next
-redeploy too). To inspect what actually landed, drop into `srl1`'s CLI
-read-only:
+**not** a manual `sr_cli` step anymore, but not for the reason this
+section used to say. `lab/configs/srl1-bgp.cli` is wired into `srl1`'s
+node definition via `startup-config:`, and that was believed closed
+(`docs/roadmap/BACKLOG.md` item 38, 2026-09-22) on the assumption that
+containerlab reliably applies and commits it on every boot. **Reopened
+2026-09-24** — live-verified, twice, on genuinely fresh
+`clab destroy --cleanup` + `clab deploy` cycles: containerlab's own
+debug log shows a clean "All changes have been committed" for
+`srl1-bgp.cli`, but `/etc/opt/srlinux/config.json` afterward has zero
+trace of it (no `192.168.99.x`, no `ebgp-peers`, no
+`autonomous-system`) — the file gets copied into the container but
+whatever step is supposed to load its content into the candidate
+before that commit isn't happening. Not a syntax problem in the file
+(the same commands, applied by hand over `sr_cli`, are the ones this
+config was originally derived from — log 63/64 — and still work).
+
+**Actual fix, still zero manual typing:** `scripts/apply-srl1-bgp.sh`
+applies the same commands directly over `sr_cli` (non-interactively,
+piped via `docker exec -i`, not the known-flaky interactive-paste path)
+right after deploy — `lab-up.sh` calls it automatically, so this is
+still not something to remember by hand, it just isn't containerlab's
+own `startup-config:` mechanism doing it. `lab/configs/srl1-bgp.cli` is
+still the single source of truth for what gets applied; edit that file
+if this peering ever needs to change, not the running config. To
+inspect what actually landed, drop into `srl1`'s CLI read-only:
 ```bash
 docker exec -it clab-netmind-2node-srl1 sr_cli
 ```
@@ -596,11 +607,41 @@ and is BGP-peered.
 - **Ran a fresh `clab deploy` and the BGP session isn't up at all, no
   errors anywhere:** check `docker exec -it clab-netmind-2node-srl1
   sr_cli` → `show network-instance default protocols bgp neighbor` —
-  if it shows nothing configured, the `startup-config:` key on `srl1`
-  in `netmind-2node.clab.yml` either got removed or the path to
-  `lab/configs/srl1-bgp.cli` is wrong/missing after a sync. Confirm the
-  file exists at that path on the native `~/netmind-lab` copy (not just
-  the Windows-side source) and re-sync if not.
+  if it shows nothing configured, first confirm `lab/configs/srl1-bgp.cli`
+  actually exists on the native `~/netmind-lab` copy and the
+  `startup-config:` key in `netmind-2node.clab.yml` points at it
+  correctly (a sync gap is one real cause). If both check out and it's
+  still empty, this is likely the containerlab startup-config bug
+  above, not a wiring gap — run `scripts/apply-srl1-bgp.sh` directly
+  (or `lab-up.sh`, which now calls it automatically) rather than
+  digging further into the topology file.
+- **`cilium bgp peers` stuck on `active` forever, or a pod's IP is
+  completely unreachable (`ping`/`curl` both time out) even though
+  `cilium status` reports everything `OK`:** found live 2026-09-24,
+  after a Windows/WSL2 restart. `cilium status` reporting healthy only
+  means the agent process is running — it doesn't mean the agent's
+  internal state (BGP sessions, per-pod eBPF endpoint programming)
+  survived whatever happened to the host cleanly. Confirmed live: a
+  direct `ping` to the BGP link's own address worked fine (ruling out
+  basic L3/cabling), but the BGP session itself and a specific pod's
+  IP were both unreachable — restarting the Cilium daemonset fixed the
+  BGP session immediately:
+  ```bash
+  kubectl -n kube-system rollout restart ds/cilium
+  kubectl -n kube-system rollout status ds/cilium
+  ```
+  If a specific pod is still unreachable after that (BGP came back but
+  pod traffic didn't), that pod's own Cilium endpoint is the stale
+  part, not the agent as a whole — recreate just that pod rather than
+  the whole cluster:
+  ```bash
+  kubectl delete pod <pod-name>
+  ```
+  A Kubernetes container restart (same pod, `RESTARTS` count going up
+  in `kubectl get pods`) doesn't always get a clean Cilium endpoint
+  the way a full pod recreation does — check `RESTARTS`/`AGE` on a pod
+  that's otherwise reporting `Running`/`Ready` before assuming the
+  problem is somewhere else entirely.
 
 ### Teardown
 Cilium runs as pods inside k3s — it's removed automatically by section
