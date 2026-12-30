@@ -49,7 +49,7 @@ mkdir -p "$REPO_NATIVE"
 # persistent native-fs cache dir excluded here the same way, every
 # `docker run --rm` (and every sync before one) re-downloads it from
 # scratch, confirmed live 2026-09-22 (PROGRESS_LOG.md).
-rsync -a --delete --exclude='.git' --exclude='lab/topologies/clab-netmind-2node/' --exclude='intelligence/diagnosis-assistant/.venv/' --exclude='intelligence/remediation-proposal/.venv/' --exclude='intelligence/security-gate/.venv/' --exclude='intelligence/security-gate/audit_log.jsonl' --exclude='intelligence/config-push-executor/.venv/' --exclude='intelligence/retrieval-index/.cache/' "$REPO_WIN/" "$REPO_NATIVE/"
+rsync -a --delete --exclude='.git' --exclude='.venv/' --exclude='lab/topologies/clab-netmind-2node/' --exclude='intelligence/diagnosis-assistant/.venv/' --exclude='intelligence/remediation-proposal/.venv/' --exclude='intelligence/security-gate/.venv/' --exclude='intelligence/security-gate/audit_log.jsonl' --exclude='intelligence/config-push-executor/.venv/' --exclude='intelligence/retrieval-index/.cache/' "$REPO_WIN/" "$REPO_NATIVE/"
 
 echo "Synced $REPO_WIN -> $REPO_NATIVE"
 echo "Deploy from: $REPO_NATIVE/lab/topologies/"
