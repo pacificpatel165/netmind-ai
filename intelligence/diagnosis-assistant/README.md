@@ -134,6 +134,9 @@ Real, still-open limitations:
   plainly rather than asking the model to try again. Simpler for stage
   1; a repair loop is a natural stage-2 addition once real usage shows
   it's needed.
+- **Retrieved notes are checked, not trusted.** `evidence_guard.py` drops
+  any note whose text differs from the project file it names. It does not
+  prove that the file itself is right: review doc changes like code.
 - **Citation quality depends on the model**, same as the benchmark
   found — this is Llama 3.1 8B's job to get right, not something the
   code enforces beyond asking for it in the prompt.

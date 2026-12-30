@@ -153,7 +153,9 @@ topology:
       image: chromadb/chroma:0.5.23
       mgmt-ipv4: 172.100.100.60
       ports:
-        - "8000:8000" # Chroma's REST API, reachable from Windows for ad hoc checks
+        # 127.0.0.1 only: Chroma has no login, so anyone who can reach this
+        # port can write notes the assistant will read.
+        - "127.0.0.1:8000:8000" # Chroma's REST API, for ad hoc checks from this machine
 
   links:
     # Data-plane link between the two nodes. This is the path

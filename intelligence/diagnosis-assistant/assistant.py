@@ -26,6 +26,7 @@ import sys
 
 import retrieval_client
 import router
+from evidence_guard import safe_text
 from llm_provider import generate
 
 PROMPT_TEMPLATE = """You are NetMind's diagnosis assistant. Answer the question using \
@@ -73,7 +74,7 @@ def main() -> None:
         print('usage: python assistant.py "<question>"')
         sys.exit(1)
     question = " ".join(sys.argv[1:])
-    print(answer(question))
+    print(safe_text(answer(question), prefix=""))
 
 
 if __name__ == "__main__":

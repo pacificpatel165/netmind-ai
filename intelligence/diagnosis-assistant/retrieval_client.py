@@ -10,9 +10,20 @@ container-network hostname ingest.py/query.py use.
 """
 
 import os
+import sys
+from pathlib import Path
 
 import chromadb
 from chromadb.utils import embedding_functions
+
+from evidence_guard import verified_hits
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# Same chunker that built the index: a note only counts as evidence if it
+# matches the project's own file, so the two must never drift apart.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "retrieval-index"))
+from ingest import chunk_text  # noqa: E402
 
 CHROMA_HOST = os.environ.get("CHROMA_HOST", "localhost")
 CHROMA_PORT = int(os.environ.get("CHROMA_PORT", "8000"))
@@ -35,7 +46,12 @@ def retrieve(question: str, top_k: int = TOP_K) -> list[dict]:
     """Returns a list of {source, chunk, text, distance} dicts, closest
     first. Empty list (not an error) if the collection has nothing in it
     yet -- the assistant should still answer from metrics alone rather
-    than fail outright."""
+    than fail outright.
+
+    Chroma has no login, so its content is not trusted: every hit is
+    compared with the real file first, and dropped if it differs. An
+    edited doc that was not re-ingested is dropped too (safe, but the
+    answer gets thinner -- hence the message)."""
     collection = _get_collection()
     if collection.count() == 0:
         return []
@@ -50,4 +66,12 @@ def retrieve(question: str, top_k: int = TOP_K) -> list[dict]:
             "text": doc.strip(),
             "distance": dist,
         })
-    return hits
+    kept, dropped = verified_hits(hits, REPO_ROOT, chunk_text)
+    for hit in dropped:
+        print(
+            f"WARNING: ignored note {hit['source']!r} chunk {hit['chunk']!r}: it does not match "
+            "the project file. Re-run ingest.py if you edited the docs; otherwise "
+            "find out who wrote to Chroma.",
+            file=sys.stderr,
+        )
+    return kept

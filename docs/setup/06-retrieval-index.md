@@ -55,6 +55,9 @@ only to change `ingest.py`/`query.py` themselves. Idempotent — safe to
 re-run any time. The second `-v` avoids re-downloading a ~79MB
 embedding model on every run — see Troubleshooting if you skip it.
 
+**Re-run it after every doc change.** The assistant ignores any note that
+no longer matches the real file, and prints a warning on stderr.
+
 ## 4. Verify
 
 ```bash

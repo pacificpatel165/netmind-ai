@@ -65,8 +65,10 @@ from pathlib import Path
 # rather than duplicating their logic here.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "remediation-proposal"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "config-push-executor"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "diagnosis-assistant"))
 
 from diagnose_and_propose import diagnose_and_propose
+from evidence_guard import safe_text
 from state_client import DeviceQueryError
 from executor import ExecutionError, execute
 
@@ -125,7 +127,9 @@ def display_proposal(record: dict) -> None:
         print("PROGRESS_LOG.md entry 38 for a real example of this")
         print("being honest-but-thin rather than deeply grounded.")
         print()
-        print(record["rationale"])
+        # Model text: control codes removed and every line marked, so it can
+        # neither redraw this screen nor pass itself off as the proposal.
+        print(safe_text(record["rationale"]))
         print()
 
 

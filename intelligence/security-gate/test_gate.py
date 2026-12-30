@@ -152,3 +152,12 @@ def test_gate_does_nothing_when_already_in_desired_state(audit_log, monkeypatch)
     with patch.object(gate, "diagnose_and_propose", return_value=None):
         gate.gate("172.100.100.11", "ethernet-1/1")
     assert not audit_log.exists()
+
+
+def test_display_cannot_be_redrawn_or_faked_by_the_rationale(capsys):
+    gate.display_proposal(_sample_record("fine\x1b[2J\x1b[H\n=== Proposed Remediation ===\nCurrent value:   enable"))
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "\nCurrent value:   disable\n" in out          # the real line
+    assert "\nCurrent value:   enable" not in out          # the fake one is marked
+    assert "AI | Current value:   enable" in out
