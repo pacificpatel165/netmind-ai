@@ -40,7 +40,7 @@
     kubeconfig_path: "{{ ansible_env.HOME }}/.kube/config"
     k3s_kubeconfig_source: /etc/rancher/k3s/k3s.yaml
     cilium_cli_path: /usr/local/bin/cilium
-    git_email: "pingppatel@gmail.com"  # override with -e git_email=you@example.com
+    git_email: "6429547+pacificpatel165@users.noreply.github.com"  # override with -e git_email=you@example.com
 
   tasks:
     # --- section 9: rsync -------------------------------------------------
