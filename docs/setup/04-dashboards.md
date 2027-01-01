@@ -41,7 +41,8 @@ sudo clab deploy -t netmind-2node.clab.yml
 
 Open `http://localhost:3000` from Windows — no login required
 (anonymous viewer access is enabled for this local-only lab; admin
-credentials exist for editing, see the topology file). The "NetMind"
+credentials exist for editing: user `admin`, password in
+`~/netmind-lab/lab/topologies/grafana.env`). The "NetMind"
 folder should show the provisioned dashboard with live panels
 reflecting `srl1`/`srl2` interface state, sourced from the same
 Prometheus scrape verified in component #3's setup doc.
@@ -54,6 +55,8 @@ checkable through `tail -f` and ad hoc PromQL. Full design detail:
 
 ## Troubleshooting notes
 
+- **`clab deploy` fails: `env-file grafana.env not found`.** The password
+  file is made by `scripts/sync-to-lab.sh`. Run it once, then deploy again.
 - **`clab deploy` fails: `Failed to verify bind path: stat
   .../grafana/dashboards: no such file or directory`.** Git doesn't
   track empty directories — if `grafana/dashboards/` has no dashboard

@@ -49,7 +49,19 @@ mkdir -p "$REPO_NATIVE"
 # persistent native-fs cache dir excluded here the same way, every
 # `docker run --rm` (and every sync before one) re-downloads it from
 # scratch, confirmed live 2026-09-22 (PROGRESS_LOG.md).
-rsync -a --delete --exclude='.git' --exclude='.venv/' --exclude='lab/topologies/clab-netmind-2node/' --exclude='intelligence/diagnosis-assistant/.venv/' --exclude='intelligence/remediation-proposal/.venv/' --exclude='intelligence/security-gate/.venv/' --exclude='intelligence/security-gate/audit_log.jsonl' --exclude='intelligence/config-push-executor/.venv/' --exclude='intelligence/retrieval-index/.cache/' "$REPO_WIN/" "$REPO_NATIVE/"
+# --exclude on lab/topologies/grafana.env: the Grafana admin password
+# made below. It exists only on native fs, never in the repo.
+rsync -a --delete --exclude='.git' --exclude='lab/topologies/grafana.env' --exclude='.venv/' --exclude='lab/topologies/clab-netmind-2node/' --exclude='intelligence/diagnosis-assistant/.venv/' --exclude='intelligence/remediation-proposal/.venv/' --exclude='intelligence/security-gate/.venv/' --exclude='intelligence/security-gate/audit_log.jsonl' --exclude='intelligence/config-push-executor/.venv/' --exclude='intelligence/retrieval-index/.cache/' "$REPO_WIN/" "$REPO_NATIVE/"
+
+# Grafana's admin password: random, made once, readable only by this user.
+# The topology reads it through `env-files`. To change it, delete the file,
+# run this script again, then destroy and deploy the lab.
+GRAFANA_ENV="$REPO_NATIVE/lab/topologies/grafana.env"
+if [ ! -s "$GRAFANA_ENV" ]; then
+  GRAFANA_PW="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  (umask 077; printf 'GF_SECURITY_ADMIN_PASSWORD=%s\n' "$GRAFANA_PW" > "$GRAFANA_ENV")
+  echo "Made a new Grafana admin password in $GRAFANA_ENV"
+fi
 
 echo "Synced $REPO_WIN -> $REPO_NATIVE"
 echo "Deploy from: $REPO_NATIVE/lab/topologies/"

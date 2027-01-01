@@ -20,9 +20,10 @@ through `tail -f` and PromQL ad-hoc queries.
 - **Anonymous viewer access enabled.** `GF_AUTH_ANONYMOUS_ENABLED=true`
   so the dashboard is viewable at `http://localhost:3000` without a
   login prompt for a single-user local lab. Admin credentials are still
-  set (`admin` / see the topology file) for editing. Not a production
-  posture &mdash; fine here because nothing on this container is exposed
-  past `localhost`.
+  set for editing: user `admin`, and a random password that
+  `scripts/sync-to-lab.sh` writes to `~/netmind-lab/lab/topologies/grafana.env`
+  (git-ignored). Not a production posture &mdash; fine here because the
+  port is published on `127.0.0.1` only.
 
 **Known gotcha:** `dashboards/` starts out empty (no dashboard JSON has
 been committed yet), and git doesn't track empty directories — so

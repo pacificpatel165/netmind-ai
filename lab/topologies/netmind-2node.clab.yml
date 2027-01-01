@@ -95,7 +95,9 @@ topology:
         - ../../metrics/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       cmd: --config.file=/etc/prometheus/prometheus.yml --web.listen-address=:9090
       ports:
-        - "9090:9090" # so the Prometheus UI is reachable at http://localhost:9090 from Windows
+        # 127.0.0.1 only: Prometheus has no login. Windows still reaches it at
+        # http://localhost:9090, and lab containers and k3s use 172.100.100.30:9090.
+        - "127.0.0.1:9090:9090"
 
     # Component #4: dashboards. Provisioned as code — datasource and
     # dashboard JSON are both committed under grafana/provisioning/ and
@@ -110,11 +112,16 @@ topology:
         - ../../grafana/dashboards:/var/lib/grafana/dashboards:ro
       env:
         GF_SECURITY_ADMIN_USER: admin
-        GF_SECURITY_ADMIN_PASSWORD: NetMindGrafana1! # lab-only credential, not a production secret
         GF_AUTH_ANONYMOUS_ENABLED: "true" # convenience for local lab viewing; not meant for anything beyond localhost
         GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # The admin password is NOT in this file. scripts/sync-to-lab.sh makes a
+      # random one in the lab copy (grafana.env, git-ignored) on the first run.
+      env-files:
+        - grafana.env
       ports:
-        - "3000:3000" # Grafana UI reachable at http://localhost:3000 from Windows
+        # 127.0.0.1 only: anonymous viewing is on, so keep it on this machine.
+        # Windows still reaches it at http://localhost:3000.
+        - "127.0.0.1:3000:3000"
 
     # Component #5: anomaly detection — MOVED OFF containerlab, 2026-09-20
     # (BACKLOG.md item 44). It now runs as a real k3s Deployment,

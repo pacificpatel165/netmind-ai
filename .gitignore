@@ -3,6 +3,8 @@ __pycache__/
 .venv/
 venv/
 .env
+# Grafana admin password, made by scripts/sync-to-lab.sh
+lab/topologies/grafana.env
 node_modules/
 .DS_Store
 *.log
